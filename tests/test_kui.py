@@ -1,4 +1,4 @@
-# Copy kui.mpy, first.py, scenes.py, expected.py and this file to the
+# Copy kui.mpy, scenes.py, expected.py and this file to the
 # calculator, then open this one. It takes a few seconds. EXIT: quit
 import gc
 import time

@@ -1,7 +1,7 @@
 # Tests on a computer: see run.sh
 import gc, sys, random
 import kui_pc
-import kui, scenes, first
+import kui, scenes
 from gint import *
 
 if len(sys.argv) > 2 and sys.argv[1] == "expected":
@@ -18,7 +18,7 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
     draw()
     kui.show()
   kui_pc.keys = [KEY_1, KEY_DOWN, KEY_F2, KEY_DOWN, KEY_EXIT, KEY_EXIT]
-  first.main()
+  import first
   sys.exit()
 
 from expected import EXPECTED
@@ -40,6 +40,12 @@ for i in range(20000):
   kui.formula(random.randrange(-50, 400), random.randrange(-50, 230), s)
 assert kui._blocks() == 0
 print("random formulas ok")
+
+# Opening the example, like on the calculator, shows its menu and waits for keys
+kui_pc.keys = [KEY_1, KEY_EXIT, KEY_EXIT]
+import first
+assert kui_pc.keys == [], "the example didn't start"
+print("example ok")
 
 # The example, with random keys. None is AC/ON.
 KEYS = (KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_EXE, KEY_F1, KEY_F2, KEY_F6,

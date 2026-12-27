@@ -34,5 +34,21 @@ def formulas(page):
       kui.formula(8 + 190 * (i % 2), 26 + 46 * (i // 2), s)
   return draw
 
-from first import PAGES
+PAGES = (
+  (("Quadratic formula", r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}"),
+   ("Exponential", r"e^x=\sum_{n=0}^{\infty}\frac{x^n}{n!}"),
+   ("Limit", r"\lim_{x\to 0}\frac{\sin x}{x}=1"),
+   ("Taylor remainder", r"\int_a^b\frac{(b-t)^{n+1}}{n!}\,dt"),
+   ("Binomial", r"\binom{n}{k}=\frac{n!}{k!(n-k)!}"),
+   ("Absolute value", r"|x|=\begin{cases}x&x\ge 0\\-x&x<0\end{cases}"),
+   ("Cube root", r"\sqrt[3]{\frac{a}{b}}=\frac{\sqrt[3]{a}}{\sqrt[3]{b}}"),
+   ("Gauss", r"\int_{-\infty}^{\infty}e^{-x^2}dx=\sqrt{\pi}")),
+  (("Line impedance", r"Z_0=\sqrt{\frac{R+j\omega L}{G+j\omega C}}"),
+   ("Reflection", r"\Gamma=\frac{Z_L-Z_0}{Z_L+Z_0}"),
+   ("RC discharge", r"v(t)=V_0 e^{-\frac{t}{RC}}"),
+   ("Second order", r"H(s)=\frac{\omega_0^2}{s^2+2\zeta\omega_0 s+\omega_0^2}")),
+  (("Lorentz force", r"\vec{F}=q\left(\vec{E}+\vec{v}\times\vec{B}\right)"),
+   ("Ampere-Maxwell", r"\nabla\times\vec{H}=\vec{J}+\frac{\partial\vec{D}}{\partial t}"),
+   ("Matrix", r"\begin{bmatrix}\frac{1}{2}&5\\-1&a+b\end{bmatrix}")),
+)
 SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES]

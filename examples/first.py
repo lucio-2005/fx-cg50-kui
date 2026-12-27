@@ -62,5 +62,5 @@ def main():
     if k in (KEY_1, KEY_2, KEY_3): sel = (KEY_1, KEY_2, KEY_3).index(k)
     if k in (KEY_EXE, KEY_1, KEY_2, KEY_3): sel = show_page(sel)
 
-if __name__ == "__main__":
-  main()
+# Not under "if __name__", as PythonExtra+ opens files by importing them
+main()

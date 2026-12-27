@@ -60,7 +60,7 @@ If you have the [fxSDK](https://git.planet-casio.com/Lephenixnoir/fxsdk) and the
 
 `tests/pc/run.sh` runs the same Python programs on a computer with Linux, without a calculator. It needs GCC, make, Python and Git.
 
-On the calculator, copy `kui.mpy`, `examples/first.py` and the Python files in `tests`, and open `test_kui.py`. It ends with "all passed".
+On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `test_kui.py`. It ends with "all passed".
 
 ## Files
 

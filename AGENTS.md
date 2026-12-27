@@ -31,6 +31,7 @@ Only functions in these files and in `port/libc.c` exist.
 - The stack is 16 kB. Avoid large local arrays, and limit nesting.
 - The processor has no FPU. Prefer integers to floats.
 - The interface looks like CASIO's applications and uses Terminus Bold everywhere. Positions are in the 384×216 area of `core/ui.h`.
+- PythonExtra+ opens a program by importing it, so `__name__` is never `"__main__"`. Examples call `main()` directly.
 - Don't use JustUI or copy code from cgkit.
 - New third-party code goes in `THIRD-PARTY.md`.
 - Make separate commits with clear names.
