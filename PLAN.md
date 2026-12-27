@@ -1,6 +1,6 @@
 # kui: plan
 
-Updated 27 December 2026.
+Updated 28 December 2026.
 
 A small interface library for Python on the Casio fx-CG50. It's one file,
 `kui.mpy`, loaded with `import kui` in
@@ -113,16 +113,17 @@ Commits follow the same rules as the other repositories.
 
 Target: about 60 kB for `kui.mpy`, with fonts and formulas.
 
-**1a. Screens and keys** (written and tested on a computer, not yet on the calculator)
-- [ ] Stack of up to 8 screens; opening one adds it, EXIT goes back
-- [ ] Main loop that sleeps until a key or timer
-- [ ] Same keys everywhere: arrows move, EXE confirms, EXIT goes back, F1 to F6
+**1a. Screens and keys**
+- [x] Stack of up to 8 screens; opening one adds it, EXIT goes back
+- [x] Main loop that sleeps until a key or timer
+- [x] Same keys everywhere: arrows move, EXE confirms, EXIT goes back, F1 to F6
       follow their labels, holding an arrow repeats
 
-**1b. Fields**
-- [ ] Text, whole number, decimal, choice, checkbox, button
-- [ ] Text cursor, SHIFT and ALPHA with lock, delete, message for invalid input
-- [ ] New field types need two functions, `format` and `parse`, in C or Python
+**1b. Fields** (written and tested on a computer, not yet on the calculator)
+- [ ] Text, whole number, decimal, choice, on/off, button
+- [ ] Text cursor, SHIFT and ALPHA with lock, delete, symbols, message for
+      invalid input
+- [ ] New field types need two functions, `format` and `parse`, in Python
 
 **1c. Lists and dialogs**
 - [ ] Scrolling list of any length; items come from a list or a function

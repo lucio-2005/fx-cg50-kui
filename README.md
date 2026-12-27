@@ -6,7 +6,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). It looks lik
 |:-:|:-:|
 | ![Menu with three coloured icons](.github/menu.png) | ![List with a selected row and a formula below it](.github/list.png) |
 
-**This is an early version.** It has menus, screens and formulas, but fields, dialogs, graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
+**This is an early version.** It has menus, screens, forms and formulas, but dialogs, graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
@@ -47,6 +47,30 @@ Screens open on top of each other, up to 8. The one on top is visible and gets t
 | `kui.run()` | Shows the screens and waits for keys, until all of them are closed. Call it once, at the end |
 
 The screen is drawn again after each of these functions is called. If `key()` gets EXIT, it can return `True` to stay on the screen.
+
+### Forms
+
+```python
+values = {"name": "Pizza", "people": 4}
+kui.form("RECIPE", (
+    ("Name", "name", str),
+    ("People", "people", int),
+    ("Oven", "oven", ("Low", "Medium", "High")),
+    ("Show the result", result),
+), values)
+```
+
+`kui.form(title, fields, values, changed=None, fkeys=())` opens a screen with fields that read and change a dictionary. Each field is `(label, key, type)`, for `values[key]`, or `(label, function)` for a button. If the dictionary doesn't have a value, it gets an empty one. `changed(key)` is called after each change.
+
+| Type | How to change it |
+|-|-|
+| `str` | Type, or press EXE to change what's there |
+| `int`, `float` | The same. Mistakes show a message |
+| `bool` | F1 is on and F2 is off, or press EXE |
+| A list of strings | F1 to F6 if there are up to 6, or left and right |
+| Two functions, `(format, parse)` | Like text. `format(value)` returns the text to show, and `parse(text)` returns the value. If it raises an exception, its message is shown |
+
+EXE confirms and EXIT cancels. In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`examples/form.py`](examples/form.py).
 
 ### Drawing
 
@@ -95,7 +119,7 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 
 | File | |
 |-|-|
-| [`module.c`](module.c) | The functions for Python |
+| [`module.c`](module.c), [`form.c`](form.c) | The functions for Python |
 | [`core`](core) | The interface: theme, fonts and drawing |
 | [`tex`](tex) | Formulas |
 | [`port`](port) | Connection to the calculator, or to a computer for tests |
