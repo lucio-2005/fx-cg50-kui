@@ -29,6 +29,18 @@ t = time.monotonic()
 for i in range(20): kui.show()
 showing = (time.monotonic() - t) / 20
 
+# Timer: 10 times, every 50 ms
+ticks = []
+def tick():
+  ticks.append(time.monotonic())
+  if len(ticks) == 10: kui.back()
+def wait(): kui.title("PLEASE WAIT")
+kui.screen(wait)
+t = time.monotonic()
+kui.timer(50, tick)
+kui.run()
+timer = time.monotonic() - t
+
 # Memory, after drawing everything many times
 gc.collect()
 free = gc.mem_free()
@@ -37,15 +49,15 @@ for i in range(20):
 gc.collect()
 lost = free - gc.mem_free()
 
-ok = not wrong and not kui._blocks() and lost < 256
+ok = not wrong and not kui._blocks() and lost < 256 and 0.45 < timer < 0.7
 kui.status(("Test",))
 kui.line(0, "Screens     :%d of %d right" % (len(EXPECTED) - len(wrong), len(EXPECTED)))
-kui.line(1, "Memory used :%d kB" % (used // 1024))
-kui.line(2, "Memory lost :%d bytes" % lost)
-kui.line(3, "Loading     :%d ms" % (load * 1000))
-kui.line(4, "Drawing     :%d ms" % (drawing * 1000))
-kui.line(5, "Showing     :%d ms" % (showing * 1000))
-kui.line(6, "all passed" if ok else "FAILED: screens %s" % wrong, False,
+kui.line(1, "Memory      :%d kB, %d lost" % (used // 1024, lost))
+kui.line(2, "Loading     :%d ms" % (load * 1000))
+kui.line(3, "Drawing     :%d ms" % (drawing * 1000))
+kui.line(4, "Showing     :%d ms" % (showing * 1000))
+kui.line(5, "Timer       :%d ms, should be 500" % (timer * 1000))
+kui.line(6, "all passed" if ok else "FAILED %s" % wrong, False,
   0x0480 if ok else 0xf800)
 kui.fkeys(("", "", "", "", "", "EXIT"))
 kui.show()
