@@ -1,0 +1,134 @@
+#include "core/screen.h"
+
+/* Python doesn't look for its memory here, but it's also in port_calloc()'s
+   list */
+static ui_screen_t *screens[UI_SCREENS];
+static int count;
+/* Changes when a screen is opened or closed */
+static unsigned int changes;
+
+int ui_full(void)
+{
+    return count >= UI_SCREENS;
+}
+
+void ui_open(ui_screen_t *s)
+{
+    screens[count++] = s;
+    changes++;
+}
+
+void ui_back(void)
+{
+    if(!count) return;
+    ui_screen_t *s = screens[--count];
+    screens[count] = NULL;
+    changes++;
+    port_free(s);
+    /* The time under another screen doesn't count */
+    if(count) screens[count - 1]->last = port_ms();
+}
+
+ui_screen_t *ui_top(void)
+{
+    return count ? screens[count - 1] : NULL;
+}
+
+void ui_timer(ui_screen_t *s, int period)
+{
+    s->period = period;
+    s->last = port_ms();
+}
+
+/* Milliseconds until the timer of a screen, or -1 if it doesn't have one */
+static int remaining(ui_screen_t *s)
+{
+    if(!s->period) return -1;
+    uint32_t now = port_ms();
+    /* The clock starts again at midnight */
+    if(now < s->last) s->last = now;
+    uint32_t passed = now - s->last;
+    return passed >= (uint32_t)s->period ? 0 : s->period - (int)passed;
+}
+
+void ui_run(void)
+{
+    int redraw = 1, had_key = 0;
+    while(count)
+    {
+        ui_screen_t *s = ui_top();
+        unsigned int before = changes;
+
+        if(redraw)
+        {
+            port_draw();
+            draw_rect(0, 0, SCREEN_W - 1, SCREEN_H - 1, WHITE);
+            s->draw(s);
+            /* draw() should only draw, but it can open or close screens */
+            if(changes != before) continue;
+            port_show();
+        }
+
+        int ms = remaining(s);
+        /* If drawing is slower than the timer, take turns: keys must still work,
+           and holding one must not stop the timer */
+        int key = ms || !had_key ? port_wait(ms ? ms : 1) : PORT_NO_KEY;
+        had_key = key != PORT_NO_KEY;
+        redraw = 1;
+        if(key == PORT_NO_KEY)
+        {
+            /* The wait can end a bit early */
+            if(remaining(s)) { redraw = 0; continue; }
+            s->last = port_ms();
+            s->timer(s);
+        }
+        else if(key != PORT_REDRAW && !s->key(s, key))
+        {
+            /* [s] may not exist any more */
+            if(changes != before) continue;
+            if(key == PORT_KEY_EXIT) ui_back();
+            else redraw = 0;
+        }
+    }
+}
+
+int ui_icon_key(int selected, int count, int key, int *open)
+{
+    /* The numbers and letters on the icons: 1 to 9, then A to L */
+    static uint8_t const shortcuts[] = {
+        PORT_KEY_1, PORT_KEY_2, PORT_KEY_3, PORT_KEY_4, PORT_KEY_5, PORT_KEY_6,
+        PORT_KEY_7, PORT_KEY_8, PORT_KEY_9,
+        PORT_KEY_XOT, PORT_KEY_LOG, PORT_KEY_LN, PORT_KEY_SIN, PORT_KEY_COS,
+        PORT_KEY_TAN, PORT_KEY_FRAC, PORT_KEY_FD, PORT_KEY_LEFTP,
+        PORT_KEY_RIGHTP, PORT_KEY_COMMA, PORT_KEY_ARROW,
+        /* That's L. M, N and O are on 7, 8 and 9, which are other icons. */
+    };
+    *open = 0;
+    if(count <= 0) return -1;
+    if(key == PORT_KEY_RIGHT) return (selected + 1) % count;
+    if(key == PORT_KEY_LEFT) return (selected + count - 1) % count;
+    if(key == PORT_KEY_DOWN)
+    {
+        if(selected + 4 < count) return selected + 4;
+        /* From above an empty place to the last icon, or back to the top */
+        return selected / 4 < (count - 1) / 4 ? count - 1 : selected % 4;
+    }
+    if(key == PORT_KEY_UP)
+    {
+        if(selected >= 4) return selected - 4;
+        int last = (count - 1) / 4 * 4 + selected;
+        return last < count ? last : count - 1;
+    }
+    if(key == PORT_KEY_EXE)
+    {
+        *open = 1;
+        return selected;
+    }
+    for(int i = 0; i < (int)sizeof shortcuts && i < count; i++)
+    {
+        if(key != shortcuts[i]) continue;
+        *open = 1;
+        return i;
+    }
+    return -1;
+}

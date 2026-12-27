@@ -26,6 +26,30 @@ void port_show(void);
    AC/ON is pressed, and then doesn't return. */
 int port_getkey(void);
 
+/* Wait for a key, for up to [ms] milliseconds or forever if it's negative.
+   Returns its code or one of these. AC/ON is the same as for port_getkey(). */
+#define PORT_NO_KEY 0
+#define PORT_REDRAW -1      /* back from the main menu */
+int port_wait(int ms);
+
+/* Clock in milliseconds. It starts again at midnight. */
+uint32_t port_ms(void);
+
+/* The codes of the keys that kui uses, the same as gint's */
+enum {
+    PORT_KEY_F1 = 0x91, PORT_KEY_F6 = 0x96,
+    PORT_KEY_LEFT = 0x85, PORT_KEY_UP = 0x86,
+    PORT_KEY_DOWN = 0x75, PORT_KEY_RIGHT = 0x76,
+    PORT_KEY_EXIT = 0x74, PORT_KEY_EXE = 0x15,
+    PORT_KEY_XOT = 0x61, PORT_KEY_LOG, PORT_KEY_LN, PORT_KEY_SIN, PORT_KEY_COS,
+    PORT_KEY_TAN,
+    PORT_KEY_FRAC = 0x51, PORT_KEY_FD, PORT_KEY_LEFTP, PORT_KEY_RIGHTP,
+    PORT_KEY_COMMA, PORT_KEY_ARROW,
+    PORT_KEY_7 = 0x41, PORT_KEY_8, PORT_KEY_9,
+    PORT_KEY_4 = 0x31, PORT_KEY_5, PORT_KEY_6,
+    PORT_KEY_1 = 0x21, PORT_KEY_2, PORT_KEY_3,
+};
+
 /* Memory from the Python heap, which stays there until it's freed. These return
    NULL if there isn't enough, and the new memory is full of zeros. */
 void *port_calloc(size_t count, size_t size);

@@ -1,6 +1,9 @@
-# Used by port_pc.c: gets the pictures and gives the keys
+# Used by port_pc.c: gets the pictures and gives the keys. In keys, None is AC/ON,
+# 0 is no key until the timer, and -1 is coming back from the main menu.
 keys = []
 shown = 0
+clock = 0     # milliseconds
+DAY = 24 * 3600 * 1000
 save = None   # name for the pictures, such as "/tmp/screen"
 
 def write(name, picture):
@@ -23,3 +26,14 @@ def getkey():
   k = keys.pop(0)
   if k is None: raise KeyboardInterrupt
   return k
+
+def ms(): return clock
+
+def wait(ms):
+  global clock
+  while True:
+    k = getkey()
+    if k == 0 and ms < 0: continue
+    # On the calculator, waiting can end a bit early
+    clock = (clock + ((ms - 3 if ms > 3 else ms) if k == 0 else 7)) % DAY
+    return k

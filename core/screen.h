@@ -1,0 +1,39 @@
+/* Screens on top of each other. The one on top is visible and gets the keys. */
+#pragma once
+#include "core/ui.h"
+
+#define UI_SCREENS 8
+
+typedef struct ui_screen
+{
+    void (*draw)(struct ui_screen *s);
+    /* Returns 1 if it used the key, or 0 for what the key normally does */
+    int (*key)(struct ui_screen *s, int key);
+    void (*timer)(struct ui_screen *s);
+    /* Milliseconds between calls to timer(), or 0. It only runs when the screen
+       is on top. Set it with ui_timer(). */
+    int period;
+    uint32_t last;
+} ui_screen_t;
+
+/* These functions of a screen can open and close screens, also their own. They
+   can also not return, because of a Python exception. */
+
+/* Add a screen on top. [s] comes from port_calloc() and is freed when the
+   screen is closed. Check ui_full() first. */
+void ui_open(ui_screen_t *s);
+/* 1 if there are already UI_SCREENS */
+int ui_full(void);
+/* Close the screen on top, if there's one */
+void ui_back(void);
+/* The screen on top, or NULL */
+ui_screen_t *ui_top(void);
+void ui_timer(ui_screen_t *s, int period);
+
+/* Draw, wait for keys and timers and send them to the screen on top, until all
+   screens are closed */
+void ui_run(void);
+
+/* Icon that is selected in a menu of [count] after pressing a key. Sets *open
+   to 1 if the key opens it. Returns -1 if the key does nothing. */
+int ui_icon_key(int selected, int count, int key, int *open);

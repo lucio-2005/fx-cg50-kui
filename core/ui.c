@@ -160,10 +160,13 @@ static void icon(int x, int y, struct ui_icon const *icon, int number,
     }
     icon->draw(UI_X + x + 37, UI_Y + y + 23, icon->data);
 
-    /* Shortcut */
+    /* Shortcut, up to L. M, N and O are on the keys 7, 8 and 9. */
     char str[2] = { number < 9 ? '1' + number : 'A' + number - 9, 0 };
-    box(x + 72, y + 5, x + 85, y + 19, RGB(12, 12, 12));
-    ui_text(UI_SMALL, x + 79, y + 7, 1, WHITE, str);
+    if(number < 21)
+    {
+        box(x + 72, y + 5, x + 85, y + 19, RGB(12, 12, 12));
+        ui_text(UI_SMALL, x + 79, y + 7, 1, WHITE, str);
+    }
 
     /* 9 letters fit, or 11 in the small font */
     int font = ui_text_width(UI_MEDIUM, icon->name) > 90 ? UI_SMALL : UI_MEDIUM;

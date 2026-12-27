@@ -40,3 +40,14 @@ int port_getkey(void)
 {
     return (int)mp_obj_get_int(call("getkey", 0, NULL));
 }
+
+int port_wait(int ms)
+{
+    mp_obj_t arg = MP_OBJ_NEW_SMALL_INT(ms);
+    return (int)mp_obj_get_int(call("wait", 1, &arg));
+}
+
+uint32_t port_ms(void)
+{
+    return mp_obj_get_int(call("ms", 0, NULL));
+}

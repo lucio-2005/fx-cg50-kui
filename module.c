@@ -3,7 +3,7 @@
 #include "port/port.h"
 #include "port/memory.h"
 #include "core/draw.h"
-#include "core/ui.h"
+#include "core/screen.h"
 #include <TeX/TeX.h>
 
 /* mp_obj_get_int() is unsigned in native modules */
@@ -115,22 +115,22 @@ static void icon_formula(int cx, int cy, void const *str)
     TeX_free(e);
 }
 
-/* icons(title, icons, selected): menu of icons, 4 on each line. Each one is a
-   tuple (name, color, formula) */
-static mp_obj_t icons(mp_obj_t title_obj, mp_obj_t icons_obj, mp_obj_t selected)
+#define ICONS 24
+
+/* Read a list of icons, which are tuples (name, color, formula), and return how
+   many there are. In a menu they also have a function. */
+static int get_icons(mp_obj_t icons_obj, struct ui_icon *list, size_t values)
 {
-    struct ui_icon list[24];
-    char const *str = mp_obj_str_get_str(title_obj);
     size_t n, fields;
     mp_obj_t *items, *icon;
 
     mp_obj_get_array(icons_obj, &n, &items);
-    if(n > 24)
+    if(n > ICONS)
         mp_raise_ValueError(MP_ERROR_TEXT("too many icons"));
     for(size_t i = 0; i < n; i++) {
         mp_obj_get_array(items[i], &fields, &icon);
-        if(fields != 3)
-            mp_raise_ValueError(MP_ERROR_TEXT("icons need 3 values"));
+        if(fields != values)
+            mp_raise_ValueError(MP_ERROR_TEXT("wrong number of values in icon"));
         int color = get_int(icon[1]);
         list[i].name = mp_obj_str_get_str(icon[0]);
         list[i].from = color;
@@ -138,8 +138,18 @@ static mp_obj_t icons(mp_obj_t title_obj, mp_obj_t icons_obj, mp_obj_t selected)
         list[i].draw = icon_formula;
         list[i].data = mp_obj_str_get_str(icon[2]);
     }
+    return n;
+}
+
+/* icons(title, icons, selected): menu of icons, 4 on each line. This only draws
+   it. */
+static mp_obj_t icons(mp_obj_t title_obj, mp_obj_t icons_obj, mp_obj_t selected)
+{
+    struct ui_icon list[ICONS];
+    char const *str = mp_obj_str_get_str(title_obj);
+    int n = get_icons(icons_obj, list, 3);
     int index = get_int(selected);
-    if(index < 0 || index >= (int)n)
+    if(index < 0 || index >= n)
         mp_raise_ValueError(MP_ERROR_TEXT("no such icon"));
     port_draw();
     ui_icon_menu(str, list, n, index);
@@ -164,6 +174,211 @@ static mp_obj_t getkey(void)
     return mp_obj_new_int(port_getkey());
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(getkey_obj, getkey);
+
+/*** Screens ***/
+
+/* A screen with Python functions. Python finds these objects because the screen
+   is in port_calloc()'s list. The objects are always read again when they're
+   used, as lists can change. */
+typedef struct {
+    ui_screen_t base;
+    mp_obj_t draw, key, fkeys, timer;
+    /* For menus */
+    mp_obj_t title, icons;
+    int selected;
+} py_screen_t;
+
+/* Call a Python function without arguments */
+static void call(mp_obj_t function)
+{
+    /* Not used, but it must point to something */
+    mp_obj_t none = mp_const_none;
+    mp_call_function_n_kw(function, 0, 0, &none);
+}
+
+static void screen_open(py_screen_t const *values)
+{
+    /* Check this first, so that there's nothing to free */
+    if(ui_full())
+        mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("too many screens"));
+    py_screen_t *s = port_calloc(1, sizeof *s);
+    if(!s)
+        mp_raise_msg((mp_obj_type_t *)mp_load_global(MP_QSTR_MemoryError), NULL);
+    *s = *values;
+    ui_open(&s->base);
+}
+
+/* Function for one of the F-keys, or None. Sets the label, "" for none. */
+static mp_obj_t get_fkey(mp_obj_t fkeys, int i, char const **label)
+{
+    size_t n, fields;
+    mp_obj_t *items, *fkey;
+
+    *label = "";
+    mp_obj_get_array(fkeys, &n, &items);
+    if(n > 6)
+        mp_raise_ValueError(MP_ERROR_TEXT("too many labels"));
+    if(i >= (int)n || items[i] == mp_const_none)
+        return mp_const_none;
+    mp_obj_get_array(items[i], &fields, &fkey);
+    if(fields != 2)
+        mp_raise_ValueError(MP_ERROR_TEXT("F-keys need a label and a function"));
+    *label = mp_obj_str_get_str(fkey[0]);
+    return fkey[1];
+}
+
+static void screen_draw(ui_screen_t *base)
+{
+    py_screen_t *s = (py_screen_t *)base;
+    mp_obj_t fkeys = s->fkeys;
+    char const *labels[6];
+
+    /* After this, [s] may not exist any more */
+    call(s->draw);
+    if(ui_top() != base)
+        return;
+    for(int i = 0; i < 6; i++)
+        get_fkey(fkeys, i, &labels[i]);
+    port_draw();
+    ui_fkeys(labels);
+}
+
+static int screen_key(ui_screen_t *base, int key)
+{
+    py_screen_t *s = (py_screen_t *)base;
+    char const *label;
+
+    if(key >= PORT_KEY_F1 && key <= PORT_KEY_F6) {
+        mp_obj_t fun = get_fkey(s->fkeys, key - PORT_KEY_F1, &label);
+        if(fun != mp_const_none) {
+            call(fun);
+            return 1;
+        }
+    }
+    if(s->key == mp_const_none)
+        return 0;
+    mp_obj_t arg = mp_obj_new_int(key);
+    mp_obj_t used = mp_call_function_n_kw(s->key, 1, 0, &arg);
+    /* Always draw again, except that EXIT closes the screen if it returned
+       nothing */
+    return key != PORT_KEY_EXIT || mp_obj_is_true(used);
+}
+
+static void screen_timer(ui_screen_t *base)
+{
+    call(((py_screen_t *)base)->timer);
+}
+
+/* screen(draw, key=None, fkeys=()): open a screen. draw() draws it, and
+   key(code) gets the keys. fkeys has a tuple (label, function) or None for each
+   F-key. */
+static mp_obj_t screen(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
+{
+    mp_arg_t const allowed[3] = {
+        { MP_QSTR_draw, MP_ARG_REQUIRED | MP_ARG_OBJ, { 0 } },
+        { MP_QSTR_key, MP_ARG_OBJ, { .u_obj = mp_const_none } },
+        { MP_QSTR_fkeys, MP_ARG_OBJ, { .u_obj = mp_const_empty_tuple } },
+    };
+    mp_arg_val_t values[3];
+    char const *label;
+    mp_arg_parse_all(n_args, args, kw_args, 3, allowed, values);
+    /* Mistakes should appear here, not when the screen is drawn */
+    for(int i = 0; i < 6; i++)
+        get_fkey(values[2].u_obj, i, &label);
+
+    py_screen_t s = { 0 };
+    s.base.draw = screen_draw;
+    s.base.key = screen_key;
+    s.base.timer = screen_timer;
+    s.draw = values[0].u_obj;
+    s.key = values[1].u_obj;
+    s.fkeys = values[2].u_obj;
+    screen_open(&s);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(screen_obj, 1, screen);
+
+static void menu_draw(ui_screen_t *base)
+{
+    py_screen_t *s = (py_screen_t *)base;
+    struct ui_icon list[ICONS];
+    int n = get_icons(s->icons, list, 4);
+
+    if(s->selected >= n)
+        s->selected = n ? n - 1 : 0;
+    ui_icon_menu(mp_obj_str_get_str(s->title), list, n, s->selected);
+}
+
+static int menu_key(ui_screen_t *base, int key)
+{
+    py_screen_t *s = (py_screen_t *)base;
+    size_t n, fields;
+    mp_obj_t *items, *icon;
+    int open;
+
+    mp_obj_get_array(s->icons, &n, &items);
+    int selected = ui_icon_key(s->selected, n, key, &open);
+    if(selected < 0)
+        return 0;
+    s->selected = selected;
+    if(open && selected < (int)n) {
+        mp_obj_get_array(items[selected], &fields, &icon);
+        if(fields == 4 && icon[3] != mp_const_none)
+            call(icon[3]);
+    }
+    return 1;
+}
+
+/* menu(title, icons): open a menu of up to 24 icons. Each one is a tuple
+   (name, color, formula, function) */
+static mp_obj_t menu(mp_obj_t title_obj, mp_obj_t icons_obj)
+{
+    struct ui_icon list[ICONS];
+    mp_obj_str_get_str(title_obj);
+    get_icons(icons_obj, list, 4);
+
+    py_screen_t s = { 0 };
+    s.base.draw = menu_draw;
+    s.base.key = menu_key;
+    s.base.timer = screen_timer;
+    s.title = title_obj;
+    s.icons = icons_obj;
+    screen_open(&s);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(menu_obj, menu);
+
+/* timer(ms, function): call a function regularly while the screen on top is
+   visible, and draw it again. 0 stops it. */
+static mp_obj_t timer(mp_obj_t ms_obj, mp_obj_t function)
+{
+    int ms = get_int(ms_obj);
+    py_screen_t *s = (py_screen_t *)ui_top();
+    if(ms < 0)
+        mp_raise_ValueError(MP_ERROR_TEXT("the time can't be negative"));
+    if(!s)
+        mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("open a screen first"));
+    s->timer = function;
+    ui_timer(&s->base, ms);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(timer_obj, timer);
+
+/* back(): close the screen on top */
+static mp_obj_t back(void)
+{
+    ui_back();
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(back_obj, back);
+
+/* run(): show the screens and wait for keys, until all of them are closed */
+static mp_obj_t run(void)
+{
+    ui_run();
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(run_obj, run);
 
 /*** For the tests ***/
 
@@ -203,6 +418,11 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw,
     mp_store_global(MP_QSTR_scrollbar, MP_OBJ_FROM_PTR(&scrollbar_obj));
     mp_store_global(MP_QSTR_formula, MP_OBJ_FROM_PTR(&formula_obj));
     mp_store_global(MP_QSTR_icons, MP_OBJ_FROM_PTR(&icons_obj));
+    mp_store_global(MP_QSTR_screen, MP_OBJ_FROM_PTR(&screen_obj));
+    mp_store_global(MP_QSTR_menu, MP_OBJ_FROM_PTR(&menu_obj));
+    mp_store_global(MP_QSTR_timer, MP_OBJ_FROM_PTR(&timer_obj));
+    mp_store_global(MP_QSTR_back, MP_OBJ_FROM_PTR(&back_obj));
+    mp_store_global(MP_QSTR_run, MP_OBJ_FROM_PTR(&run_obj));
     mp_store_global(MP_QSTR_show, MP_OBJ_FROM_PTR(&show_obj));
     mp_store_global(MP_QSTR_getkey, MP_OBJ_FROM_PTR(&getkey_obj));
     mp_store_global(MP_QSTR__checksum, MP_OBJ_FROM_PTR(&checksum_obj));
