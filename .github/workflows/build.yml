@@ -1,0 +1,67 @@
+# Tests kui on a computer, and builds kui.mpy and examples.zip. They're kept with
+# the run for 14 days. When a release is published, they're also attached to it.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: tests/pc/run.sh
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          path: kui.mpy
+          archive: false # not in a zip
+          if-no-files-found: error
+          retention-days: 14
+      - run: |
+          mkdir out
+          cp examples/*.py tests/*.py LICENSE THIRD-PARTY.md out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: examples # GitHub makes examples.zip
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'release'
+    needs: [test, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # to attach the files to the release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: kui.mpy
+      - uses: actions/download-artifact@v8
+        with:
+          name: examples
+          path: examples
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ github.event.release.tag_name }}
+        run: |
+          zip -j examples.zip examples/*
+          gh release upload "$VERSION" kui.mpy examples.zip --clobber
