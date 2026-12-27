@@ -99,8 +99,10 @@ Commits follow the same rules as the other repositories.
       and formulas
 - [x] Tests on a computer: random formulas, 100,000 random keys, wrong
       arguments and running out of memory, with checks for memory errors
-- [ ] `examples/first.py` and `tests/test_kui.py` on the calculator, with the
-      loading time, drawing time and memory used
+- [x] `tests/test_kui.py` on the calculator: all passed. `kui.mpy` loads in
+      148 ms and uses 42 kB. A page of formulas takes 14 ms to draw and 10 ms
+      to show
+- [ ] `examples/first.py` on the calculator
 
 **Finished when**, on the calculator:
 - `test_kui.py` ends with "all passed": the same pixels as on the computer, and
