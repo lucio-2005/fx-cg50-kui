@@ -1,0 +1,60 @@
+/* Interface in the style of the fx-CG 50's own applications.
+
+   The calculator's software uses 384x216 pixels of the 396x224 screen. All
+   positions here are relative to that area (UI_X, UI_Y), so that the function
+   key labels sit exactly above F1 to F6, like in Casio's applications. */
+#pragma once
+#include "core/draw.h"
+
+#define UI_X 6
+#define UI_Y 4
+#define UI_W 384
+#define UI_H 216
+/* Free area between the status bar and the function key labels */
+#define UI_TOP 24
+#define UI_BOTTOM 191
+#define UI_ROWS 7
+
+#define UI_GRAY RGB(17, 17, 17)
+
+struct ui_font
+{
+    /* [up]: lines above the capital letters; [width]: of every letter */
+    uint8_t height, cap, gap, up, width;
+    uint32_t const *rows;
+};
+/* Terminus Bold: 47, 42 or 38 letters per line */
+enum { UI_SMALL, UI_MEDIUM, UI_LARGE };
+
+int ui_text_width(int font, char const *str);
+/* align: 0 left, 1 center, 2 right. y is the top of the capital letters */
+void ui_text(int font, int x, int y, int align, int color, char const *str);
+
+/* Clear the screen and draw the status bar with a title or with tags; [tags]
+   ends with NULL */
+void ui_title(char const *title);
+void ui_status(char const *const *tags);
+
+/* Labels above F1..F6. NULL or "" for none; ">NAME" opens something else */
+void ui_fkeys(char const *const labels[6]);
+
+/* Scroll bar; [first] of [total] lines is at the top, [shown] are visible */
+void ui_scrollbar(int first, int shown, int total);
+
+/* One line of text, from 0 to 6, with an optional black cursor */
+void ui_line(int row, char const *str, int selected, int color);
+
+/* Icon menu, 4 icons per line */
+struct ui_icon
+{
+    char const *name;
+    uint16_t from, to;                  /* colors of the gradient */
+    /* Draws in white around a point, up to 60x28 pixels */
+    void (*draw)(int cx, int cy, void const *data);
+    void const *data;
+};
+void ui_icon_menu(char const *title, struct ui_icon const *icons, int count,
+    int selected);
+
+/* Color between two others, for t from 0 to 256 */
+int ui_mix(int a, int b, int t);
