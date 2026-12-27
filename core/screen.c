@@ -51,28 +51,51 @@ static int remaining(ui_screen_t *s)
     return passed >= (uint32_t)s->period ? 0 : s->period - (int)passed;
 }
 
+unsigned int ui_changes(void)
+{
+    return changes;
+}
+
+int ui_draw(void)
+{
+    unsigned int before = changes;
+    ui_screen_t *s = ui_top();
+    port_draw();
+    draw_rect(0, 0, SCREEN_W - 1, SCREEN_H - 1, WHITE);
+    s->draw(s);
+    return changes == before;
+}
+
+int ui_key(int key)
+{
+    unsigned int before = changes;
+    ui_screen_t *s = ui_top();
+    if(s->key(s, key)) return 1;
+    /* [s] may not exist any more */
+    if(changes != before) return 1;
+    if(key != PORT_KEY_EXIT) return 0;
+    ui_back();
+    return 1;
+}
+
 void ui_run(void)
 {
     int redraw = 1, had_key = 0;
     while(count)
     {
         ui_screen_t *s = ui_top();
-        unsigned int before = changes;
 
         if(redraw)
         {
-            port_draw();
-            draw_rect(0, 0, SCREEN_W - 1, SCREEN_H - 1, WHITE);
-            s->draw(s);
             /* draw() should only draw, but it can open or close screens */
-            if(changes != before) continue;
+            if(!ui_draw()) continue;
             port_show();
         }
 
         int ms = remaining(s);
         /* If drawing is slower than the timer, take turns: keys must still work,
            and holding one must not stop the timer */
-        int key = ms || !had_key ? port_wait(ms ? ms : 1) : PORT_NO_KEY;
+        int key = ms || !had_key ? port_wait(ms ? ms : 1, s->typing) : PORT_NO_KEY;
         had_key = key != PORT_NO_KEY;
         redraw = 1;
         if(key == PORT_NO_KEY)
@@ -82,13 +105,7 @@ void ui_run(void)
             s->last = port_ms();
             s->timer(s);
         }
-        else if(key != PORT_REDRAW && !s->key(s, key))
-        {
-            /* [s] may not exist any more */
-            if(changes != before) continue;
-            if(key == PORT_KEY_EXIT) ui_back();
-            else redraw = 0;
-        }
+        else if(key != PORT_REDRAW) redraw = ui_key(key);
     }
 }
 

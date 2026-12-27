@@ -10,7 +10,8 @@ _Static_assert(DWIDTH == SCREEN_W && DHEIGHT == SCREEN_H, "wrong screen size");
 SAME(KEY_F1); SAME(KEY_F6); SAME(KEY_LEFT); SAME(KEY_UP); SAME(KEY_DOWN);
 SAME(KEY_RIGHT); SAME(KEY_EXIT); SAME(KEY_EXE); SAME(KEY_XOT); SAME(KEY_TAN);
 SAME(KEY_FRAC); SAME(KEY_ARROW); SAME(KEY_7); SAME(KEY_9); SAME(KEY_4);
-SAME(KEY_6); SAME(KEY_1); SAME(KEY_3);
+SAME(KEY_6); SAME(KEY_1); SAME(KEY_3); SAME(KEY_F5); SAME(KEY_SHIFT);
+SAME(KEY_ALPHA); SAME(KEY_DEL); SAME(KEY_SQUARE); SAME(KEY_POWER);
 
 static pe_native_api_t const *api;
 uint16_t *port_screen;
@@ -38,9 +39,16 @@ int port_getkey(void)
     return api->getkey().key;
 }
 
-int port_wait(int ms)
+int port_wait(int ms, int typing)
 {
-    key_event_t e = api->getkey_opt(GETKEY_DEFAULT | GETKEY_MENU_EVENT, ms);
+    int options = GETKEY_DEFAULT | GETKEY_MENU_EVENT;
+    if(typing)
+        options = (options & ~(GETKEY_MOD_SHIFT | GETKEY_MOD_ALPHA))
+            | GETKEY_REP_ALL;
+    key_event_t e = api->getkey_opt(options, ms);
+    if(typing && e.type == KEYEV_HOLD && e.key != KEY_DEL && e.key != KEY_LEFT
+        && e.key != KEY_RIGHT && e.key != KEY_UP && e.key != KEY_DOWN)
+        return PORT_NO_KEY;
     if(e.type == KEYEV_OSMENU)
         return PORT_REDRAW;
     return e.type == KEYEV_NONE ? PORT_NO_KEY : e.key;

@@ -27,17 +27,21 @@ void port_show(void);
 int port_getkey(void);
 
 /* Wait for a key, for up to [ms] milliseconds or forever if it's negative.
-   Returns its code or one of these. AC/ON is the same as for port_getkey(). */
+   Returns its code or one of these. AC/ON is the same as for port_getkey().
+   If [typing] is 1, SHIFT and ALPHA are keys like the others, and DEL repeats
+   too. */
 #define PORT_NO_KEY 0
 #define PORT_REDRAW -1      /* back from the main menu */
-int port_wait(int ms);
+int port_wait(int ms, int typing);
 
 /* Clock in milliseconds. It starts again at midnight. */
 uint32_t port_ms(void);
 
 /* The codes of the keys that kui uses, the same as gint's */
 enum {
-    PORT_KEY_F1 = 0x91, PORT_KEY_F6 = 0x96,
+    PORT_KEY_F1 = 0x91, PORT_KEY_F5 = 0x95, PORT_KEY_F6 = 0x96,
+    PORT_KEY_SHIFT = 0x81, PORT_KEY_ALPHA = 0x71, PORT_KEY_DEL = 0x44,
+    PORT_KEY_SQUARE = 0x72, PORT_KEY_POWER = 0x73,
     PORT_KEY_LEFT = 0x85, PORT_KEY_UP = 0x86,
     PORT_KEY_DOWN = 0x75, PORT_KEY_RIGHT = 0x76,
     PORT_KEY_EXIT = 0x74, PORT_KEY_EXE = 0x15,

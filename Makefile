@@ -4,7 +4,7 @@ MOD = kui
 # Source files. port_mpy.c is replaced to run kui on a computer: see tests/pc.
 PORT ?= port/port_mpy.c
 SRC_TEX = $(wildcard tex/*.c)
-SRC = module.c $(PORT) port/memory.c port/libc.c $(wildcard core/*.c) $(SRC_TEX)
+SRC = module.c form.c $(PORT) port/memory.c port/libc.c $(wildcard core/*.c) $(SRC_TEX)
 
 # Version of PythonExtra+ to build for. The module works with this version and
 # later ones.

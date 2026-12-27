@@ -1,16 +1,8 @@
 /* The functions of kui that Python programs can use */
-#include "py/dynruntime.h"
-#include "port/port.h"
+#include "module.h"
+#include <string.h>
 #include "port/memory.h"
-#include "core/draw.h"
-#include "core/screen.h"
 #include <TeX/TeX.h>
-
-/* mp_obj_get_int() is unsigned in native modules */
-static int get_int(mp_obj_t obj)
-{
-    return (int)mp_obj_get_int(obj);
-}
 
 /* Read a list or tuple of strings. The array ends with NULL. */
 static void get_strings(mp_obj_t obj, char const **strings, size_t max)
@@ -177,17 +169,6 @@ static MP_DEFINE_CONST_FUN_OBJ_0(getkey_obj, getkey);
 
 /*** Screens ***/
 
-/* A screen with Python functions. Python finds these objects because the screen
-   is in port_calloc()'s list. The objects are always read again when they're
-   used, as lists can change. */
-typedef struct {
-    ui_screen_t base;
-    mp_obj_t draw, key, fkeys, timer;
-    /* For menus */
-    mp_obj_t title, icons;
-    int selected;
-} py_screen_t;
-
 /* Call a Python function without arguments */
 static void call(mp_obj_t function)
 {
@@ -196,16 +177,16 @@ static void call(mp_obj_t function)
     mp_call_function_n_kw(function, 0, 0, &none);
 }
 
-static void screen_open(py_screen_t const *values)
+void screen_open(void const *values, size_t size)
 {
     /* Check this first, so that there's nothing to free */
     if(ui_full())
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("too many screens"));
-    py_screen_t *s = port_calloc(1, sizeof *s);
+    ui_screen_t *s = port_calloc(1, size);
     if(!s)
         mp_raise_msg((mp_obj_type_t *)mp_load_global(MP_QSTR_MemoryError), NULL);
-    *s = *values;
-    ui_open(&s->base);
+    memcpy(s, values, size);
+    ui_open(s);
 }
 
 /* Function for one of the F-keys, or None. Sets the label, "" for none. */
@@ -227,44 +208,62 @@ static mp_obj_t get_fkey(mp_obj_t fkeys, int i, char const **label)
     return fkey[1];
 }
 
-static void screen_draw(ui_screen_t *base)
+void fkeys_check(mp_obj_t fkeys)
 {
-    py_screen_t *s = (py_screen_t *)base;
-    mp_obj_t fkeys = s->fkeys;
-    char const *labels[6];
+    char const *label;
+    for(int i = 0; i < 6; i++)
+        get_fkey(fkeys, i, &label);
+}
 
-    /* After this, [s] may not exist any more */
-    call(s->draw);
-    if(ui_top() != base)
-        return;
+void fkeys_draw(mp_obj_t fkeys)
+{
+    char const *labels[6];
     for(int i = 0; i < 6; i++)
         get_fkey(fkeys, i, &labels[i]);
     port_draw();
     ui_fkeys(labels);
 }
 
+int fkeys_key(mp_obj_t fkeys, int key)
+{
+    char const *label;
+    if(key < PORT_KEY_F1 || key > PORT_KEY_F6)
+        return 0;
+    mp_obj_t fun = get_fkey(fkeys, key - PORT_KEY_F1, &label);
+    if(fun == mp_const_none)
+        return 0;
+    call(fun);
+    return 1;
+}
+
+static void screen_draw(ui_screen_t *base)
+{
+    py_screen_t *s = (py_screen_t *)base;
+    mp_obj_t fkeys = s->fkeys;
+    unsigned int before = ui_changes();
+
+    call(s->draw);
+    if(ui_changes() == before)
+        fkeys_draw(fkeys);
+}
+
 static int screen_key(ui_screen_t *base, int key)
 {
     py_screen_t *s = (py_screen_t *)base;
-    char const *label;
+    mp_obj_t fun = s->key;
 
-    if(key >= PORT_KEY_F1 && key <= PORT_KEY_F6) {
-        mp_obj_t fun = get_fkey(s->fkeys, key - PORT_KEY_F1, &label);
-        if(fun != mp_const_none) {
-            call(fun);
-            return 1;
-        }
-    }
-    if(s->key == mp_const_none)
+    if(fkeys_key(s->fkeys, key))
+        return 1;
+    if(fun == mp_const_none)
         return 0;
     mp_obj_t arg = mp_obj_new_int(key);
-    mp_obj_t used = mp_call_function_n_kw(s->key, 1, 0, &arg);
+    mp_obj_t used = mp_call_function_n_kw(fun, 1, 0, &arg);
     /* Always draw again, except that EXIT closes the screen if it returned
        nothing */
     return key != PORT_KEY_EXIT || mp_obj_is_true(used);
 }
 
-static void screen_timer(ui_screen_t *base)
+void screen_timer(ui_screen_t *base)
 {
     call(((py_screen_t *)base)->timer);
 }
@@ -280,11 +279,9 @@ static mp_obj_t screen(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
         { MP_QSTR_fkeys, MP_ARG_OBJ, { .u_obj = mp_const_empty_tuple } },
     };
     mp_arg_val_t values[3];
-    char const *label;
     mp_arg_parse_all(n_args, args, kw_args, 3, allowed, values);
     /* Mistakes should appear here, not when the screen is drawn */
-    for(int i = 0; i < 6; i++)
-        get_fkey(values[2].u_obj, i, &label);
+    fkeys_check(values[2].u_obj);
 
     py_screen_t s = { 0 };
     s.base.draw = screen_draw;
@@ -293,14 +290,20 @@ static mp_obj_t screen(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
     s.draw = values[0].u_obj;
     s.key = values[1].u_obj;
     s.fkeys = values[2].u_obj;
-    screen_open(&s);
+    screen_open(&s, sizeof s);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(screen_obj, 1, screen);
 
+typedef struct {
+    py_screen_t py;
+    mp_obj_t title, icons;
+    int selected;
+} menu_t;
+
 static void menu_draw(ui_screen_t *base)
 {
-    py_screen_t *s = (py_screen_t *)base;
+    menu_t *s = (menu_t *)base;
     struct ui_icon list[ICONS];
     int n = get_icons(s->icons, list, 4);
 
@@ -311,7 +314,7 @@ static void menu_draw(ui_screen_t *base)
 
 static int menu_key(ui_screen_t *base, int key)
 {
-    py_screen_t *s = (py_screen_t *)base;
+    menu_t *s = (menu_t *)base;
     size_t n, fields;
     mp_obj_t *items, *icon;
     int open;
@@ -337,13 +340,13 @@ static mp_obj_t menu(mp_obj_t title_obj, mp_obj_t icons_obj)
     mp_obj_str_get_str(title_obj);
     get_icons(icons_obj, list, 4);
 
-    py_screen_t s = { 0 };
-    s.base.draw = menu_draw;
-    s.base.key = menu_key;
-    s.base.timer = screen_timer;
+    menu_t s = { 0 };
+    s.py.base.draw = menu_draw;
+    s.py.base.key = menu_key;
+    s.py.base.timer = screen_timer;
     s.title = title_obj;
     s.icons = icons_obj;
-    screen_open(&s);
+    screen_open(&s, sizeof s);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_2(menu_obj, menu);
@@ -393,6 +396,32 @@ static mp_obj_t checksum(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(checksum_obj, checksum);
 
+static ui_screen_t *top(void)
+{
+    ui_screen_t *s = ui_top();
+    if(!s)
+        mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("open a screen first"));
+    return s;
+}
+
+/* _draw(): draw the screen on top, without showing it */
+static mp_obj_t draw(void)
+{
+    top();
+    ui_draw();
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(draw_obj, draw);
+
+/* _press(code) -> bool: act like a key was pressed. True if it did something. */
+static mp_obj_t press(mp_obj_t key)
+{
+    int code = get_int(key);
+    top();
+    return mp_obj_new_bool(ui_key(code));
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(press_obj, press);
+
 /* _blocks() -> int: blocks of memory that weren't freed */
 static mp_obj_t blocks(void)
 {
@@ -407,6 +436,7 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw,
     MP_DYNRUNTIME_INIT_ENTRY
     port_init();
     memory_init();
+    form_init();
     TeX_use_builtin_font();
     TeX_intf_pixel(draw_pixel);
     TeX_intf_line(draw_line);
@@ -420,12 +450,15 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw,
     mp_store_global(MP_QSTR_icons, MP_OBJ_FROM_PTR(&icons_obj));
     mp_store_global(MP_QSTR_screen, MP_OBJ_FROM_PTR(&screen_obj));
     mp_store_global(MP_QSTR_menu, MP_OBJ_FROM_PTR(&menu_obj));
+    mp_store_global(MP_QSTR_form, MP_OBJ_FROM_PTR(&form_obj));
     mp_store_global(MP_QSTR_timer, MP_OBJ_FROM_PTR(&timer_obj));
     mp_store_global(MP_QSTR_back, MP_OBJ_FROM_PTR(&back_obj));
     mp_store_global(MP_QSTR_run, MP_OBJ_FROM_PTR(&run_obj));
     mp_store_global(MP_QSTR_show, MP_OBJ_FROM_PTR(&show_obj));
     mp_store_global(MP_QSTR_getkey, MP_OBJ_FROM_PTR(&getkey_obj));
     mp_store_global(MP_QSTR__checksum, MP_OBJ_FROM_PTR(&checksum_obj));
+    mp_store_global(MP_QSTR__draw, MP_OBJ_FROM_PTR(&draw_obj));
+    mp_store_global(MP_QSTR__press, MP_OBJ_FROM_PTR(&press_obj));
     mp_store_global(MP_QSTR__blocks, MP_OBJ_FROM_PTR(&blocks_obj));
     MP_DYNRUNTIME_INIT_EXIT
 }

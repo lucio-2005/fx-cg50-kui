@@ -41,8 +41,9 @@ int port_getkey(void)
     return (int)mp_obj_get_int(call("getkey", 0, NULL));
 }
 
-int port_wait(int ms)
+int port_wait(int ms, int typing)
 {
+    (void)typing;
     mp_obj_t arg = MP_OBJ_NEW_SMALL_INT(ms);
     return (int)mp_obj_get_int(call("wait", 1, &arg));
 }

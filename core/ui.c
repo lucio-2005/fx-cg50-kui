@@ -1,11 +1,17 @@
 #include "core/ui.h"
-#include <string.h>
 #include "core/ui_fonts.h"
 
 static struct ui_font const *const fonts[] = { &font_small, &font_medium,
     &font_large };
 
 /* ---- text ---- */
+
+/* Bytes after the first one of a letter, in UTF-8. Letters that aren't in the
+   fonts appear as one "?". */
+static int inside(char c)
+{
+    return ((unsigned char)c & 0xc0) == 0x80;
+}
 
 static int index_of(char c)
 {
@@ -15,7 +21,8 @@ static int index_of(char c)
 int ui_text_width(int font, char const *str)
 {
     struct ui_font const *f = fonts[font];
-    int n = strlen(str);
+    int n = 0;
+    for(; *str; str++) n += !inside(*str);
     return n ? n * (f->width + f->gap) - f->gap : 0;
 }
 
@@ -24,6 +31,7 @@ static void text(int font, int x, int y, int color, char const *str)
     struct ui_font const *f = fonts[font];
     for(; *str; str++)
     {
+        if(inside(*str)) continue;
         int c = index_of(*str);
         for(int dy = 0; dy < f->height; dy++)
         {
@@ -41,7 +49,7 @@ void ui_text(int font, int x, int y, int align, int color, char const *str)
     text(font, x + UI_X, y + UI_Y - fonts[font]->up, color, str);
 }
 
-static void box(int x1, int y1, int x2, int y2, int color)
+void ui_box(int x1, int y1, int x2, int y2, int color)
 {
     draw_rect(x1 + UI_X, y1 + UI_Y, x2 + UI_X, y2 + UI_Y, color);
 }
@@ -68,9 +76,9 @@ void ui_status(char const *const *tags)
     for(; *tags; tags++)
     {
         int w = ui_text_width(UI_SMALL, *tags) + 8;
-        box(x + 1, 2, x + w - 2, 19, BLACK);
-        box(x, 3, x + w - 1, 18, BLACK);
-        box(x + 2, 4, x + w - 3, 17, WHITE);
+        ui_box(x + 1, 2, x + w - 2, 19, BLACK);
+        ui_box(x, 3, x + w - 1, 18, BLACK);
+        ui_box(x + 2, 4, x + w - 3, 17, WHITE);
         ui_text(UI_SMALL, x + 4, 6, 0, BLACK, *tags);
         x += w + 2;
     }
@@ -86,24 +94,29 @@ void ui_fkeys(char const *const labels[6])
         int x = 64 * i + 1;
         if(!s || !s[0]) continue;
 
-        box(x + 1, 193, x + 60, 193, BLACK);
-        box(x, 194, x + 61, 212, BLACK);
-        box(x, 213, x + 61, 213, BLACK);
-        box(x + 1, 214, x + 61, 214, BLACK);
+        ui_box(x + 1, 193, x + 60, 193, BLACK);
+        ui_box(x, 194, x + 61, 212, BLACK);
+        ui_box(x, 213, x + 61, 213, BLACK);
+        ui_box(x + 1, 214, x + 61, 214, BLACK);
         /* Cut corner */
         for(int k = 0; k < 6; k++)
-            box(x + 61 - k, 209 + k, x + 61, 209 + k, WHITE);
+            ui_box(x + 61 - k, 209 + k, x + 61, 209 + k, WHITE);
 
         int center = x + 30;
         if(s[0] == '>')
         {
             for(int k = 0; k < 5; k++)
-                box(x + 2 + k, 199 + k, x + 2 + k, 207 - k, WHITE);
+                ui_box(x + 2 + k, 199 + k, x + 2 + k, 207 - k, WHITE);
             center += 4;
             s++;
         }
         /* 7 letters fit */
-        ui_text(UI_SMALL, center, 199, 1, WHITE, s);
+        char label[8];
+        int n = 0;
+        for(; *s && n < (center > x + 30 ? 6 : 7); s++)
+            if(!inside(*s)) label[n++] = *s;
+        label[n] = 0;
+        ui_text(UI_SMALL, center, 199, 1, WHITE, label);
     }
 }
 
@@ -117,16 +130,75 @@ void ui_scrollbar(int first, int shown, int total)
     if(first > total - shown) first = total - shown;
     int h = area * shown / total;
     int y = UI_TOP + (area - h) * first / (total - shown);
-    box(379, y, 383, y + h, BLACK);
-    box(380, y + 1, 380, y + h - 1, RGB(13, 25, 31));
-    box(381, y + 1, 382, y + h - 1, RGB(0, 1, 26));
+    ui_box(379, y, 383, y + h, BLACK);
+    ui_box(380, y + 1, 380, y + h - 1, RGB(13, 25, 31));
+    ui_box(381, y + 1, 382, y + h - 1, RGB(0, 1, 26));
 }
 
 void ui_line(int row, char const *str, int selected, int color)
 {
     int y = UI_TOP + 24 * row;
-    if(selected) box(0, y, 377, y + 23, BLACK);
+    if(selected) ui_box(0, y, 377, y + 23, BLACK);
     ui_text(UI_LARGE, 4, y + 6, 0, selected ? WHITE : color, str);
+}
+
+void ui_button(int row, char const *str, int selected)
+{
+    int y = UI_TOP + 24 * row;
+    ui_line(row, "", selected, BLACK);
+    for(int k = 0; k < 6; k++)
+        ui_box(6 + k, y + 6 + k, 6 + k, y + 16 - k, selected ? WHITE : BLACK);
+    ui_text(UI_LARGE, 16, y + 6, 0, selected ? WHITE : BLACK, str);
+}
+
+int ui_field(int row, char const *label, int column, char const *value,
+    int selected, int editing, int *x, int *y)
+{
+    char part[40];
+    int step = fonts[UI_LARGE]->width + fonts[UI_LARGE]->gap;
+    int color = selected ? WHITE : BLACK, n = 0;
+    int letters = 37 - column - 1;
+
+    *x = 4 + step * (column + 1);
+    *y = UI_TOP + 24 * row + 6;
+    ui_line(row, "", selected, BLACK);
+    for(; *label && n < column; label++)
+        if(!inside(*label)) part[n++] = *label;
+    part[n] = 0;
+    ui_text(UI_LARGE, 4, *y, 0, color, part);
+    ui_text(UI_LARGE, *x - step, *y, 0, color, ":");
+    if(editing)
+    {
+        ui_box(*x - 1, *y - 4, 375, *y + 15, WHITE);
+        *x += 2;
+        return letters;
+    }
+    for(n = 0; *value && n < letters; value++)
+        if(!inside(*value)) part[n++] = *value;
+    part[n] = 0;
+    ui_text(UI_LARGE, *x, *y, 0, color, part);
+    return letters;
+}
+
+/* ---- windows ---- */
+
+void ui_window(int x1, int y1, int x2, int y2)
+{
+    ui_box(x1 + 3, y1 + 3, x2 + 3, y2 + 3, UI_GRAY);
+    ui_box(x1, y1, x2, y2, BLACK);
+    ui_box(x1 + 2, y1 + 2, x2 - 2, y2 - 2, WHITE);
+}
+
+void ui_message(char const *str)
+{
+    char part[33];
+    int n = 0;
+    for(; *str && n < 32; str++)
+        if(!inside(*str)) part[n++] = *str;
+    part[n] = 0;
+    ui_window(18, 68, 365, 139);
+    ui_text(UI_LARGE, 192, 84, 1, BLACK, part);
+    ui_text(UI_LARGE, 192, 112, 1, BLACK, "Press:[EXIT]");
 }
 
 /* ---- icon menu ---- */
@@ -144,7 +216,7 @@ static void icon(int x, int y, struct ui_icon const *icon, int number,
     int selected)
 {
     if(selected) for(int i = 0; i < 64; i++)
-        box(x, y + i, x + 91, y + i,
+        ui_box(x, y + i, x + 91, y + i,
             ui_mix(RGB(14, 27, 31), RGB(5, 21, 31), i * 4));
 
     /* Rounded tile, darker at the right and with light edges */
@@ -152,10 +224,10 @@ static void icon(int x, int y, struct ui_icon const *icon, int number,
     {
         int c = ui_mix(icon->from, icon->to, i * 256 / 81);
         int in = i == 0 || i == 81 ? 2 : i == 1 || i == 80 ? 1 : 0;
-        box(x + 5 + i, y + 5 + in, x + 5 + i, y + 41 - in, c);
-        box(x + 5 + i, y + 5 + in, x + 5 + i, y + 5 + in,
+        ui_box(x + 5 + i, y + 5 + in, x + 5 + i, y + 41 - in, c);
+        ui_box(x + 5 + i, y + 5 + in, x + 5 + i, y + 5 + in,
             ui_mix(c, WHITE, 96));
-        box(x + 5 + i, y + 41 - in, x + 5 + i, y + 41 - in,
+        ui_box(x + 5 + i, y + 41 - in, x + 5 + i, y + 41 - in,
             ui_mix(c, BLACK, 72));
     }
     icon->draw(UI_X + x + 37, UI_Y + y + 23, icon->data);
@@ -164,7 +236,7 @@ static void icon(int x, int y, struct ui_icon const *icon, int number,
     char str[2] = { number < 9 ? '1' + number : 'A' + number - 9, 0 };
     if(number < 21)
     {
-        box(x + 72, y + 5, x + 85, y + 19, RGB(12, 12, 12));
+        ui_box(x + 72, y + 5, x + 85, y + 19, RGB(12, 12, 12));
         ui_text(UI_SMALL, x + 79, y + 7, 1, WHITE, str);
     }
 
@@ -186,11 +258,11 @@ void ui_icon_menu(char const *title, struct ui_icon const *icons, int count,
 
     /* Scroll arrows, only when there is something to scroll to */
     if(count <= 12) return;
-    box(370, 26, 381, 213, RGB(29, 29, 29));
+    ui_box(370, 26, 381, 213, RGB(29, 29, 29));
     for(int k = 0; k < 8; k++)
     {
-        if(first > 0) box(376 - k / 2, 28 + k, 376 + k / 2, 28 + k, UI_GRAY);
+        if(first > 0) ui_box(376 - k / 2, 28 + k, 376 + k / 2, 28 + k, UI_GRAY);
         if(count > first * 4 + 12)
-            box(376 - k / 2, 211 - k, 376 + k / 2, 211 - k, UI_GRAY);
+            ui_box(376 - k / 2, 211 - k, 376 + k / 2, 211 - k, UI_GRAY);
     }
 }

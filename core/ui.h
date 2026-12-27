@@ -30,6 +30,13 @@ int ui_text_width(int font, char const *str);
 /* align: 0 left, 1 center, 2 right. y is the top of the capital letters */
 void ui_text(int font, int x, int y, int align, int color, char const *str);
 
+/* Rectangle, including both corners */
+void ui_box(int x1, int y1, int x2, int y2, int color);
+/* Empty window with a border and a shadow */
+void ui_window(int x1, int y1, int x2, int y2);
+/* Message over the screen. 32 letters fit. */
+void ui_message(char const *str);
+
 /* Clear the screen and draw the status bar with a title or with tags; [tags]
    ends with NULL */
 void ui_title(char const *title);
@@ -43,6 +50,13 @@ void ui_scrollbar(int first, int shown, int total);
 
 /* One line of text, from 0 to 6, with an optional black cursor */
 void ui_line(int row, char const *str, int selected, int color);
+/* Line that does something when it's opened */
+void ui_button(int row, char const *str, int selected);
+/* Line with "label  :value", where the colon is after [column] letters. If
+   [editing] is 1, it leaves an empty box for the value. Returns the number of
+   letters that fit there, and sets x and y to its start. */
+int ui_field(int row, char const *label, int column, char const *value,
+    int selected, int editing, int *x, int *y);
 
 /* Icon menu, 4 icons per line */
 struct ui_icon

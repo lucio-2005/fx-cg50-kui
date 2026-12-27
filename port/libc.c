@@ -51,3 +51,11 @@ char *strcpy(char *dest, char const *src)
     while((*d++ = *src++)) {}
     return dest;
 }
+
+int memcmp(void const *a, void const *b, size_t n)
+{
+    unsigned char const *x = a, *y = b;
+    for(; n; x++, y++, n--)
+        if(*x != *y) return *x - *y;
+    return 0;
+}

@@ -14,6 +14,8 @@ typedef struct ui_screen
        is on top. Set it with ui_timer(). */
     int period;
     uint32_t last;
+    /* 1 to get SHIFT and ALPHA as keys */
+    int typing;
 } ui_screen_t;
 
 /* These functions of a screen can open and close screens, also their own. They
@@ -29,6 +31,15 @@ void ui_back(void);
 /* The screen on top, or NULL */
 ui_screen_t *ui_top(void);
 void ui_timer(ui_screen_t *s, int period);
+/* This number changes when a screen is opened or closed. If it's the same after
+   calling a function from outside, the screen still exists. */
+unsigned int ui_changes(void);
+
+/* Draw the screen on top, without showing it. Returns 0 if drawing it opened or
+   closed a screen. */
+int ui_draw(void);
+/* Send a key to the screen on top. Returns 0 if it did nothing. */
+int ui_key(int key);
 
 /* Draw, wait for keys and timers and send them to the screen on top, until all
    screens are closed */
