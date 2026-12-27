@@ -1,0 +1,42 @@
+/* kui on a computer, for tests. The Python module in tests/pc/kui_pc.py gets
+   the pictures and gives the keys. */
+#include "py/dynruntime.h"
+#include <string.h>
+#include "port/port.h"
+
+static uint16_t screen[SCREEN_W * SCREEN_H];
+uint16_t *port_screen;
+static mp_obj_t pc;
+
+static mp_obj_t call(char const *name, size_t n_args, mp_obj_t const *args)
+{
+    mp_obj_t get[2] = { pc, mp_obj_new_str(name, strlen(name)) };
+    mp_obj_t fun = mp_call_function_n_kw(mp_load_global(MP_QSTR_getattr), 2, 0,
+        get);
+    return mp_call_function_n_kw(fun, n_args, 0, args);
+}
+
+void port_init(void)
+{
+    port_screen = screen;
+    /* Also in the module's globals, so that it isn't freed */
+    pc = mp_import_name(MP_QSTR_kui_pc, mp_const_none, MP_OBJ_NEW_SMALL_INT(0));
+    mp_store_global(MP_QSTR__pc, pc);
+}
+
+void port_draw(void)
+{
+}
+
+void port_show(void)
+{
+    mp_obj_t picture = mp_obj_new_bytearray_by_ref(sizeof screen, screen);
+    call("show", 1, &picture);
+    /* On the calculator, the next picture doesn't start from this one */
+    memset(screen, 0x5a, sizeof screen);
+}
+
+int port_getkey(void)
+{
+    return (int)mp_obj_get_int(call("getkey", 0, NULL));
+}
