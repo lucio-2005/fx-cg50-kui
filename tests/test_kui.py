@@ -1,5 +1,5 @@
 # Copy kui.mpy, scenes.py, expected.py and this file to the
-# calculator, then open this one. It takes a few seconds. EXIT: quit
+# calculator, then open this one. It takes about 10 seconds. EXIT: quit
 import gc
 import time
 gc.collect()
@@ -21,10 +21,12 @@ for i, draw in enumerate(scenes.SCENES):
   if kui._checksum() != EXPECTED[i]: wrong.append(i)
 
 # Speed
-draw = scenes.SCENES[-1]
-t = time.monotonic()
-for i in range(20): draw()
-drawing = (time.monotonic() - t) / 20
+def measure(draw):
+  t = time.monotonic()
+  for i in range(20): draw()
+  return (time.monotonic() - t) / 20
+drawing = measure(scenes.formulas(scenes.PAGES[2]))
+form = measure(scenes.FORMS[0])
 t = time.monotonic()
 for i in range(20): kui.show()
 showing = (time.monotonic() - t) / 20
@@ -44,7 +46,7 @@ timer = time.monotonic() - t
 # Memory, after drawing everything many times
 gc.collect()
 free = gc.mem_free()
-for i in range(20):
+for i in range(10):
   for draw in scenes.SCENES: draw()
 gc.collect()
 lost = free - gc.mem_free()
@@ -54,7 +56,7 @@ kui.status(("Test",))
 kui.line(0, "Screens     :%d of %d right" % (len(EXPECTED) - len(wrong), len(EXPECTED)))
 kui.line(1, "Memory      :%d kB, %d lost" % (used // 1024, lost))
 kui.line(2, "Loading     :%d ms" % (load * 1000))
-kui.line(3, "Drawing     :%d ms" % (drawing * 1000))
+kui.line(3, "Drawing     :%d ms, form %d ms" % (drawing * 1000, form * 1000))
 kui.line(4, "Showing     :%d ms" % (showing * 1000))
 kui.line(5, "Timer       :%d ms, should be 500" % (timer * 1000))
 kui.line(6, "all passed" if ok else "FAILED %s" % wrong, False,

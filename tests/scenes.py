@@ -1,5 +1,6 @@
 # Screens drawn by the tests, on the calculator and on a computer
 import kui
+import gint
 
 MISTAKES = (r"\foo{y}+1", r"\frac{a}{b", r"\frac", "", r"\vec{}+\sqrt[", "}}x^",
   r"\begin{foo}a&b\end{bar}", r"\left(\left(x\right]", "{" * 300,
@@ -51,4 +52,27 @@ PAGES = (
    ("Ampere-Maxwell", r"\nabla\times\vec{H}=\vec{J}+\frac{\partial\vec{D}}{\partial t}"),
    ("Matrix", r"\begin{bmatrix}\frac{1}{2}&5\\-1&a+b\end{bmatrix}")),
 )
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES]
+
+def press(names):
+  for name in names.split(): kui._press(getattr(gint, "KEY_" + name))
+
+FIELDS = (("Name", "name", str), ("Number", "n", int), ("On", "on", bool),
+  ("Choice", "choice", ("One", "Two", "A long option")), ("Button", press),
+  ("A label that is too long", "long", str), ("Decimal", "x", float),
+  ("Time", "t", (lambda t: "%d s" % t, lambda s: int(s[:-2]))),
+  ("Many", "many", ("a", "b", "c", "d", "e", "f", "g")))
+
+def form(keys):
+  def draw():
+    values = {"name": "caff\u00e8", "long": "0123456789" * 5, "x": 2.5, "t": 7}
+    kui.form("FORM", FIELDS, values, None, ((">MENU", kui.back),))
+    press(keys)
+    kui._draw()
+    kui.back()
+  return draw
+
+FORMS = [form(k) for k in ("", "DOWN DOWN", "DOWN DOWN DOWN RIGHT RIGHT",
+  # Typing: ALPHA locked, SHIFT, small letters, table of symbols
+  "EXE LOG F5 LOG", "1 SHIFT", "EXE F6 RIGHT DOWN", "UP UP UP UP EXE SHIFT LEFT",
+  "UP UP UP UP RIGHT", "DOWN NEG NEG EXE", "UP", "DOWN DOWN DOWN DOWN")]
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS

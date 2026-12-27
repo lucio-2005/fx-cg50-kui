@@ -20,6 +20,9 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   kui_pc.keys = [KEY_1, KEY_DOWN, KEY_F2, KEY_DOWN, KEY_EXIT, KEY_LEFT, KEY_EXE,
     KEY_F1, 0, 0, KEY_F1, KEY_EXIT, KEY_EXIT]
   import first
+  kui_pc.keys = [KEY_EXE, KEY_DEL, KEY_F6, KEY_EXE, KEY_EXE, KEY_UP, KEY_UP, KEY_EXE,
+    KEY_EXIT, KEY_EXIT]
+  import form
   sys.exit()
 
 from expected import EXPECTED
@@ -163,6 +166,144 @@ items[4] = ("B", 0, "x", lambda: items.clear())
 test([KEY_LEFT, KEY_EXE, KEY_EXE, KEY_UP, KEY_1, KEY_EXIT], lambda: kui.menu("M", items))
 print("screens and timers ok")
 
+# Forms. type_in() presses keys and returns the values.
+def type_in(field, value, keys):
+  values = {} if value is None else {"v": value}
+  log.clear()
+  kui.form("F", (("Label", "v", field), ("Other", "o", int)), values, log.append)
+  scenes.press(keys)
+  kui._draw()
+  kui.back()
+  assert kui._blocks() == 0
+  return values["v"]
+
+def raises(function, error=Exception):
+  try: function()
+  except error: return
+  raise AssertionError("no error")
+
+# The letters written on the keys
+LETTERS = ("XOT LOG LN SIN COS TAN FRAC FD LEFTP RIGHTP COMMA ARROW 7 8 9 4 5 6 "
+  "MUL DIV 1 2 3 ADD SUB 0")
+assert type_in(str, "", "EXE " + LETTERS + " EXE") == "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+assert type_in(str, "", "EXE F5 " + LETTERS + " EXE") == "abcdefghijklmnopqrstuvwxyz"
+assert type_in(str, "x", "7 8 9 4 5 6 1 2 3 0 EXE") == "7894561230"
+assert log == ["v"]
+assert type_in(str, "", "DOT ADD SUB MUL DIV LEFTP RIGHTP COMMA POWER EXP NEG XOT EXE"
+  ) == ".+-*/(),^e-x"
+assert type_in(str, "", "SHIFT MUL SHIFT DIV SHIFT ADD SHIFT SUB SHIFT DOT EXE") == "{}[]="
+# ALPHA for one letter, locked, unlocked; SHIFT twice; SHIFT when it's locked
+assert type_in(str, "", "ALPHA LOG LOG 1 EXE") == "B1"
+assert type_in(str, "", "SHIFT ALPHA LOG LN ALPHA 1 EXE") == "BC1"
+assert type_in(str, "", "ALPHA ALPHA 1 SHIFT SHIFT 2 ALPHA SHIFT MUL EXE") == "12{"
+assert type_in(str, "", "EXE LOG SHIFT MUL LOG DOT EXP EXE") == 'B{B "'
+# Moving, deleting and symbols
+assert type_in(str, "abc", "RIGHT LEFT DEL 1 EXE") == "a1c"
+assert type_in(str, "abc", "LEFT 1 SHIFT RIGHT 2 SHIFT LEFT 3 DEL DEL EXE") == "1abc2"
+assert type_in(str, "abc", "DEL EXE") == ""
+assert type_in(str, "\u00e8\u4e2d!", "RIGHT LEFT DEL LEFT DEL RIGHT 1 EXE") == "\u00e81!"
+assert type_in(str, "", "ALPHA F6 EXE F6 LEFT EXE F6 F6 F6 EXIT EXE")[0] == "!"
+SYMBOLS = "".join(c for c in map(chr, range(33, 127)) if not (c.isalpha() or c.isdigit()))
+assert type_in(str, "", "1 DEL F6 EXE " + "F6 RIGHT EXE " * 31 + "EXE") == SYMBOLS
+# Cancel, and leaving with the arrows
+assert type_in(str, "abc", "1 2 EXIT") == "abc" and log == []
+assert type_in(str, "abc", "1 DOWN") == "1"
+assert type_in(str, "abc", "1 UP") == "1"
+# The longest text, and one that's longer
+assert type_in(str, "a" * 254, "RIGHT 1 2 3 EXE") == "a" * 254 + "1"
+assert type_in(str, "a" * 256, "EXE 1") == "a" * 256
+# Numbers
+assert type_in(int, 5, "NEG 1 DOT EXP LOG F5 2 EXE") == -12
+assert type_in(int, 5, "RIGHT 1 2 EXE") == 512
+assert type_in(int, 5, "1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 EXE") == 10 ** 23
+assert type_in(int, 5, "NEG NEG EXE") == 5 and log == []
+assert type_in(int, 5, "NEG NEG EXE EXIT DEL 3 EXE") == -3
+assert type_in(int, 5, "DEL EXE") == 5
+assert type_in(float, 1.0, "2 DOT 5 EXP NEG 3 EXE") == 2.5e-3
+assert type_in(float, 1.0, "2 DOT DOT EXE") == 1.0
+# On and off, and choices
+assert type_in(bool, None, "") is False
+assert type_in(bool, None, "EXE") is True and type_in(bool, True, "LEFT") is False
+assert type_in(bool, False, "F1") is True and type_in(bool, True, "F2 F3") is False
+abc = ("a", "b", "c")
+assert type_in(abc, None, "") == "a" and type_in(abc, None, "LEFT") == "c"
+assert type_in(abc, "c", "EXE") == "a" and type_in(abc, "c", "F2 F6") == "b"
+assert type_in(list(abc) * 3, "x", "EXE") == "a"
+# Other types, with errors from Python
+def bad(s): raise ValueError("no" if s == "1" else "")
+assert type_in((str, len), 0, "4 5 6 EXE") == 3
+assert type_in((str, bad), 0, "1 EXE EXIT 2 EXE EXIT EXIT") == 0
+def stop(s): raise KeyboardInterrupt
+raises(lambda: type_in((str, stop), 0, "1 EXE"), KeyboardInterrupt)
+kui.back()
+# Missing values get an empty one
+values = {}
+kui.form("F", (("a", 1, str), ("b", 2, int), ("c", 3, float), ("d", 4, bool),
+  ("e", 5, ["x"])), values)
+assert values == {1: "", 2: 0, 3: 0.0, 4: False, 5: "x"}
+scenes.press("EXIT")
+assert kui._blocks() == 0
+
+# The app's functions close the form, or change its fields
+def end(x=None): kui.back(); a(); kui.back(); return "1"
+for field, keys in ((int, "1 EXE"), (bool, "EXE"), (abc, "F2"), ((str, end), "1 EXE")):
+  kui.form("F", (("L", "v", field),), {"v": 0} if field not in (abc,) else {}, end)
+  scenes.press(keys)
+  while kui._blocks(): kui.back()
+armed = []
+def closing(v):
+  if armed: end()
+  return "1"
+for keys in ("", "EXE"):
+  armed.clear()
+  kui.form("F", (("L", "v", (closing, int)), ("M", "v", int)), {"v": 0})
+  armed.append(1)
+  if keys: scenes.press(keys)
+  else: kui._draw()
+  assert kui._blocks() == 0
+fields = [("L", "v", int)] * 9
+values = {"v": 1}
+kui.form("F", fields, values, lambda k: fields.clear(), [("END", kui.back)])
+scenes.press("UP 1 EXE")
+kui._draw()
+scenes.press("EXE UP 1")
+kui._draw()
+scenes.press("F1")
+assert kui._blocks() == 0
+fields = [("L", "v", int)] * 9
+kui.form("F", fields, values)
+scenes.press("UP 1")
+fields.pop()
+kui._draw()
+scenes.press("2 EXE EXIT")
+assert values == {"v": 2} and kui._blocks() == 0
+
+# Random keys on a form and on the example
+ALL = [getattr(sys.modules["gint"], k) for k in dir(sys.modules["gint"])
+  if k[:4] == "KEY_" and k != "KEY_EXIT"] + [0, -1, 0x7f, 0xff]
+for i in range(150):
+  values = {"name": "", "long": "x", "t": 1, "many": "zzz"}
+  kui.form("F", scenes.FIELDS[:4] + (("Go", print),) + scenes.FIELDS[5:], values, None)
+  gc.threshold(500 if i % 2 else 20000)
+  for j in range(200):
+    k = random.choice(ALL)
+    kui._press(KEY_EXIT if random.random() < .02 and kui._blocks() else k)
+    if not kui._blocks(): break
+    if j % 5 == 0: kui._draw()
+  while kui._blocks(): kui.back()
+gc.threshold(20000)
+sys.modules.pop("form", None)
+kui_pc.keys = [KEY_UP, KEY_EXE, KEY_EXIT, KEY_EXIT]
+import form
+assert kui_pc.keys == []
+for i in range(100):
+  kui_pc.keys = [random.choice(ALL) for _ in range(300)] + [None]
+  sys.modules.pop("form", None)
+  try: import form
+  except KeyboardInterrupt: pass
+  while kui._blocks(): kui.back()
+print("forms ok")
+
 # Wrong arguments raise errors and leave nothing behind
 for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),
     lambda: kui.fkeys("1234567"), lambda: kui.status([1]), lambda: kui.title(3),
@@ -172,7 +313,11 @@ for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),
     lambda: kui.screen(print, fkeys=[1]), lambda: kui.screen(print, None, 5),
     lambda: kui.screen(print, fkeys=[None] * 7), lambda: kui.timer("a", print),
     lambda: kui.screen(print, fkeys=[("A",)]), lambda: kui.timer(-1, print),
-    lambda: kui.menu("x", [("a", 0, "b")]), lambda: kui.icons("x", (), 0)):
+    lambda: kui.menu("x", [("a", 0, "b")]), lambda: kui.icons("x", (), 0),
+    lambda: kui.form("x", [("a",)], {}), lambda: kui.form("x", [("a", 1, 2)], {}),
+    lambda: kui.form("x", [("a", 1, ())], {}), lambda: kui.form("x", [(1, 1)], {}),
+    lambda: kui.form("x", [("a", 1, ("a", 1))], {}), lambda: kui.form("x", 1, {}),
+    lambda: kui.form("x", [("a", 1, (str,))], {1: 1}), lambda: kui.form("x", [])):
   try: bad()
   except (ValueError, TypeError): pass
   else: raise AssertionError("no error")
