@@ -1,0 +1,22 @@
+/* The _kui module: kui.py uses it to get the functions in module.c */
+#include "py/dynruntime.h"
+
+/* load(globals): what "import" does with a native module */
+static mp_obj_t load(mp_obj_t dict)
+{
+    mp_obj_dict_t *old = mp_globals_get();
+    mp_globals_set(MP_OBJ_TO_PTR(dict));
+    mpy_init(NULL, 0, 0, NULL);
+    mp_globals_set(old);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(load_obj, load);
+
+static mp_rom_map_elem_t const table[] = {
+    { MP_ROM_QSTR(MP_QSTR_load), MP_ROM_PTR(&load_obj) },
+};
+static MP_DEFINE_CONST_DICT(globals, table);
+mp_obj_module_t const kui_module = {
+    .base = { &mp_type_module }, .globals = (mp_obj_dict_t *)&globals,
+};
+MP_REGISTER_MODULE(MP_QSTR__kui, kui_module);

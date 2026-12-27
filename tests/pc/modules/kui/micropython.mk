@@ -1,0 +1,6 @@
+# Compiles kui into MicroPython for a computer
+KUI := $(abspath $(USERMOD_DIR)/../../../..)
+
+SRC_USERMOD_C += $(USERMOD_DIR)/load.c $(KUI)/module.c $(KUI)/port/port_pc.c \
+    $(KUI)/port/memory.c $(wildcard $(KUI)/core/*.c) $(wildcard $(KUI)/tex/*.c)
+CFLAGS_USERMOD += -I$(USERMOD_DIR) -I$(KUI) -I$(KUI)/tex/include -std=gnu11 -Wno-error
