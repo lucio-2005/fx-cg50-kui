@@ -24,6 +24,7 @@ Only functions in these files and in `port/libc.c` exist.
 - Only `port/port_mpy.c` calls gint. Everything else uses `port/port.h`.
 - Get memory from `port_calloc()`, never from `m_malloc()`: Python would free it while it's in use. It returns `NULL` if there's none left.
 - `port_getkey()` doesn't return if AC/ON is pressed, and a call to Python code can also raise an exception. Free memory and leave variables in a valid state before them.
+- Functions of a screen can close it, which frees it. After calling Python code, don't use the screen without checking.
 - Read all arguments before drawing or allocating, as a wrong one raises an exception.
 - `port_screen` moves after `port_show()`, and the next picture has to be drawn from the start.
 - Variables that are `static` and not `const` can't have an initial value other than 0. Set it in `mpy_init()`.

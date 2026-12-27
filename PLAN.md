@@ -102,7 +102,7 @@ Commits follow the same rules as the other repositories.
 - [x] `tests/test_kui.py` on the calculator: all passed. `kui.mpy` loads in
       148 ms and uses 42 kB. A page of formulas takes 14 ms to draw and 10 ms
       to show
-- [ ] `examples/first.py` on the calculator
+- [x] `examples/first.py` on the calculator
 
 **Finished when**, on the calculator:
 - `test_kui.py` ends with "all passed": the same pixels as on the computer, and
@@ -113,7 +113,7 @@ Commits follow the same rules as the other repositories.
 
 Target: about 60 kB for `kui.mpy`, with fonts and formulas.
 
-**1a. Screens and keys**
+**1a. Screens and keys** (written and tested on a computer, not yet on the calculator)
 - [ ] Stack of up to 8 screens; opening one adds it, EXIT goes back
 - [ ] Main loop that sleeps until a key or timer
 - [ ] Same keys everywhere: arrows move, EXE confirms, EXIT goes back, F1 to F6

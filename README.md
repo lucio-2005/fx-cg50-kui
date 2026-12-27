@@ -6,7 +6,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). It looks lik
 |:-:|:-:|
 | ![Menu with three coloured icons](.github/menu.png) | ![List with a selected row and a formula below it](.github/list.png) |
 
-**This is an early version.** It can draw screens, but fields, dialogs, graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
+**This is an early version.** It has menus, screens and formulas, but fields, dialogs, graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
@@ -21,14 +21,34 @@ It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0
 ```python
 import kui
 
-kui.title("OHM'S LAW")
-kui.line(0, "Voltage    :5 V")
-kui.line(1, "Resistance :1 kohm", True)
-kui.formula(10, 100, r"I=\frac{V}{R}")
-kui.fkeys(("RUN", "", "", "", "", ">MENU"))
-kui.show()
-kui.getkey()
+def result():
+    def draw():
+        kui.title("OHM'S LAW")
+        kui.line(0, "Current :5 mA")
+        kui.formula(10, 60, r"I=\frac{V}{R}")
+    kui.screen(draw, fkeys=(None, None, None, None, None, (">MENU", kui.back)))
+
+kui.menu("CIRCUITS", (
+    ("Ohm", 0x051f, r"\frac{V}{R}", result),
+))
+kui.run()
 ```
+
+### Screens
+
+Screens open on top of each other, up to 8. The one on top is visible and gets the keys, and EXIT goes back to the one below.
+
+| Function | What it does |
+|-|-|
+| `kui.menu(title, icons)` | Opens a menu of up to 24 icons. Each one is `(name, color, formula, function)`, and the function is called when the icon is chosen |
+| `kui.screen(draw, key=None, fkeys=())` | Opens a screen. `draw()` draws it with the functions below, starting from an empty screen. `fkeys` has `(label, function)` or `None` for F1 to F6. `key(code)` gets all other keys, with the same codes as in `gint`, such as `gint.KEY_UP` |
+| `kui.back()` | Closes the screen on top |
+| `kui.timer(ms, function)` | Calls a function regularly while the screen on top is visible. 0 stops it |
+| `kui.run()` | Shows the screens and waits for keys, until all of them are closed. Call it once, at the end |
+
+The screen is drawn again after each of these functions is called. If `key()` gets EXIT, it can return `True` to stay on the screen.
+
+### Drawing
 
 | Function | What it does |
 |-|-|
@@ -36,11 +56,20 @@ kui.getkey()
 | `kui.status(tags)` | Clears the screen and draws up to 8 tags in the status bar |
 | `kui.line(row, text, selected=False, color=0)` | Text in one of the rows, from 0 to 6. 38 letters fit |
 | `kui.scrollbar(first, total)` | Scroll bar for a list of `total` rows that starts at `first` |
-| `kui.fkeys(labels)` | Labels above F1 to F6. `""` leaves one out, and `">MENU"` shows that the key opens something |
 | `kui.formula(x, y, text, color=0)` | Draws a formula, and returns its width and height |
-| `kui.icons(title, icons, selected)` | Menu of up to 24 icons. Each one is `(name, color, formula)` |
-| `kui.show()` | Shows what was drawn. Then start the next screen with `title`, `status` or `icons` |
-| `kui.getkey()` | Waits for a key and returns its code, such as `gint.KEY_EXE` |
+
+### Without screens
+
+A small program can also wait for keys by itself. It draws, calls `kui.show()`, and then has to draw everything again for the next picture.
+
+| Function | What it does |
+|-|-|
+| `kui.show()` | Shows what was drawn |
+| `kui.getkey()` | Waits for a key and returns its code |
+| `kui.fkeys(labels)` | Draws up to 6 labels above F1 to F6. `""` leaves one out |
+| `kui.icons(title, icons, selected)` | Draws a menu, where each icon is `(name, color, formula)` |
+
+A `>` at the start of an F-key's label shows that it opens something.
 
 Colours are the same as in the `gint` module. AC/ON stops the program with `KeyboardInterrupt`.
 
