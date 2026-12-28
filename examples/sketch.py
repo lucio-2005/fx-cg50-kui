@@ -8,7 +8,7 @@ W, H = 48, 20        # squares
 COLORS = (("Black", C_BLACK), ("Red", C_RGB(28, 4, 4)), ("Green", C_RGB(3, 20, 6)),
   ("Blue", C_RGB(4, 10, 28)), ("Yellow", C_RGB(31, 25, 0)))
 
-# Settings, from the last time if there was one
+# Settings, from the last time if there was one. The file is next to this one.
 settings = {"color": "Black", "grid": True}
 settings.update(kui.load("sketch.set", {}))
 picture = {}         # (x, y): number of the color
@@ -39,7 +39,7 @@ def key(k):
   if k == KEY_EXIT and picture: return not kui.confirm("Quit?")
 
 def open_picture():
-  path = kui.choose_file("/", ".pic")
+  path = kui.choose_file("", ".pic")
   if not path: return
   new = kui.load(path)
   if isinstance(new, dict):

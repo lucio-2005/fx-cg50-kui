@@ -4,6 +4,52 @@
 
 /*** Folders ***/
 
+static mp_obj_t join(char const *a, size_t n, char const *b)
+{
+    size_t m = strlen(b);
+    char *str = m_malloc(n + m + 1);
+    if(!str)
+        mp_raise_msg((mp_obj_type_t *)mp_load_global(MP_QSTR_MemoryError), NULL);
+    memcpy(str, a, n);
+    memcpy(str + n, b, m);
+    mp_obj_t obj = mp_obj_new_str(str, n + m);
+    m_free(str);
+    return obj;
+}
+
+/* Python's globals() */
+static mp_obj_t get_globals;
+
+/* Paths that don't start with "/" are in the folder of the program that called
+   kui. This looks at the caller's variables, so only use it in functions that
+   programs call directly, and not in the Python code below. */
+static mp_obj_t full_path(mp_obj_t path)
+{
+    char const *str = mp_obj_str_get_str(path);
+    if(str[0] == '/')
+        return path;
+
+    mp_obj_t none = mp_const_none;
+    mp_obj_t globals = mp_call_function_n_kw(get_globals, 0, 0, &none);
+    mp_obj_t file = call1(mp_load_attr(globals, MP_QSTR_get),
+        MP_OBJ_NEW_QSTR(MP_QSTR___file__));
+    /* In the shell there's no file */
+    char const *name = file == mp_const_none ? "" : mp_obj_str_get_str(file);
+    /* PythonExtra+ writes "folder/name.py" for "/folder/name.py" */
+    while(*name == '/')
+        name++;
+    size_t n = strlen(name);
+    while(n && name[n - 1] != '/')
+        n--;
+    while(n && name[n - 1] == '/')
+        n--;
+    if(!n)
+        return join("/", 1, str);
+    mp_obj_t folder = join("/", 1, name);
+    folder = join(mp_obj_str_get_str(folder), n + 1, "/");
+    return join(mp_obj_str_get_str(folder), n + 2, str);
+}
+
 /* The names in a folder, as a Python list. Folders end with "/". */
 static mp_obj_t names(mp_obj_t path)
 {
@@ -52,7 +98,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(names_obj, names);
 /* delete(path): delete a file */
 static mp_obj_t delete(mp_obj_t path)
 {
-    if(!port_delete(mp_obj_str_get_str(path)))
+    if(!port_delete(mp_obj_str_get_str(full_path(path))))
         mp_raise_OSError(2); /* ENOENT */
     return mp_const_none;
 }
@@ -60,26 +106,13 @@ static MP_DEFINE_CONST_FUN_OBJ_1(delete_obj, delete);
 
 /*** Choosing a file ***/
 
-/* files(folder, ends), from the Python code below */
-static mp_obj_t files;
+/* From the Python code below */
+static mp_obj_t files, py_files, py_save, py_load, py_new_file;
 
 typedef struct {
     pick_t pick;                /* the title is the folder */
     mp_obj_t ends, result;
 } chooser_t;
-
-static mp_obj_t join(char const *a, size_t n, char const *b)
-{
-    size_t m = strlen(b);
-    char *str = m_malloc(n + m + 1);
-    if(!str)
-        mp_raise_msg((mp_obj_type_t *)mp_load_global(MP_QSTR_MemoryError), NULL);
-    memcpy(str, a, n);
-    memcpy(str + n, b, m);
-    mp_obj_t obj = mp_obj_new_str(str, n + m);
-    m_free(str);
-    return obj;
-}
 
 /* What's in a folder, which starts and ends with "/". "../" is the first one. */
 static mp_obj_t get_files(mp_obj_t folder, mp_obj_t ends)
@@ -131,11 +164,9 @@ static mp_obj_t choose_file(size_t n_args, mp_obj_t const *args)
     chooser_t s;
     size_t n;
     memset(&s, 0, sizeof s);
-    s.pick.title = n_args ? args[0] : mp_obj_new_str("/", 1);
+    s.pick.title = n_args ? full_path(args[0]) : mp_obj_new_str("/", 1);
     s.ends = n_args > 1 ? args[1] : mp_const_none;
     char const *folder = mp_obj_str_get_data(s.pick.title, &n);
-    if(!n || folder[0] != '/')
-        mp_raise_ValueError(MP_ERROR_TEXT("the folder must start with /"));
     if(folder[n - 1] != '/')
         s.pick.title = join(folder, n, "/");
     s.pick.items = get_files(s.pick.title, s.ends);
@@ -331,6 +362,51 @@ static MP_DEFINE_CONST_FUN_OBJ_1(read_value_obj, read_value);
 
 /*** The parts in Python ***/
 
+/* Call one of them, with a full path as argument number [path] */
+static mp_obj_t call_py(mp_obj_t function, int path, size_t n_args,
+    mp_obj_t const *args)
+{
+    mp_obj_t copy[4];
+    for(size_t i = 0; i < n_args; i++)
+        copy[i] = args[i];
+    copy[path] = full_path(copy[path]);
+    return mp_call_function_n_kw(function, n_args, 0, copy);
+}
+
+/* files(folder="", ends="") -> list: names in a folder. Folders are first and
+   end with "/". */
+static mp_obj_t files_f(size_t n_args, mp_obj_t const *args)
+{
+    mp_obj_t here = MP_OBJ_NEW_QSTR(MP_QSTR_);
+    return call_py(py_files, 0, n_args ? n_args : 1, n_args ? args : &here);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(files_obj, 0, 2, files_f);
+
+/* save(path, value): save numbers, text, lists and dictionaries */
+static mp_obj_t save(size_t n_args, mp_obj_t const *args)
+{
+    return call_py(py_save, 0, n_args, args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(save_obj, 2, 2, save);
+
+/* load(path, value=None): load them, or return [value] if it isn't possible */
+static mp_obj_t load(size_t n_args, mp_obj_t const *args)
+{
+    return call_py(py_load, 0, n_args, args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(load_obj, 1, 2, load);
+
+/* new_file(text, name="", ends="") -> path: ask for the name of a new file */
+static mp_obj_t new_file(size_t n_args, mp_obj_t const *args)
+{
+    mp_obj_t empty = MP_OBJ_NEW_QSTR(MP_QSTR_);
+    /* The Python function gets the program's folder too */
+    mp_obj_t copy[4] = { empty, args[0], n_args > 1 ? args[1] : empty,
+        n_args > 2 ? args[2] : empty };
+    return call_py(py_new_file, 0, 4, copy);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(new_file_obj, 1, 3, new_file);
+
 void files_init(void)
 {
     static char const code[] =
@@ -357,7 +433,7 @@ void files_init(void)
         " try:\n"
         "  with open(p) as f:return read(f.read())\n"
         " except (OSError,ValueError,TypeError):return v\n"
-        "def new_file(t,n='',e=''):\n"
+        "def new_file(d,t,n,e):\n"
         " while 1:\n"
         "  n=ask(t,str,n)\n"
         "  if not n:return\n"
@@ -365,14 +441,12 @@ void files_init(void)
         "  if any(c in p for c in '\\\\:*?\"<>|') or p[-1]=='/':"
             "message('These can\\'t be in a name: \\\\ : * ? \" < > |')\n"
         "  else:\n"
+        "   if p[0]!='/':p=d+p\n"
         "   try:open(p).close()\n"
         "   except OSError:return p\n"
         "   if confirm('It already exists. Replace it?\\n'+p):return p\n";
     uint16_t const uses[] = { MP_QSTR_ask, MP_QSTR_confirm,
         MP_QSTR_message };
-    uint16_t const makes[] = { MP_QSTR_files, MP_QSTR_save, MP_QSTR_load,
-        MP_QSTR_new_file };
-
     mp_obj_t dict = mp_obj_new_dict(12);
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_names),
         MP_OBJ_FROM_PTR(&names_obj));
@@ -383,13 +457,25 @@ void files_init(void)
             mp_load_global(uses[i]));
     mp_obj_t args[2] = { mp_obj_new_str(code, sizeof code - 1), dict };
     mp_call_function_n_kw(mp_load_global(MP_QSTR_exec), 2, 0, args);
-    for(size_t i = 0; i < sizeof makes / sizeof *makes; i++)
-        mp_store_global(makes[i], mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(makes[i]),
-            MP_OBJ_SENTINEL));
 
-    /* The dictionary stays, because the functions above use it */
+    get_globals = mp_load_global(MP_QSTR_globals);
     files = mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(MP_QSTR_inside),
         MP_OBJ_SENTINEL);
+    py_files = mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(MP_QSTR_files),
+        MP_OBJ_SENTINEL);
+    py_save = mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(MP_QSTR_save),
+        MP_OBJ_SENTINEL);
+    py_load = mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(MP_QSTR_load),
+        MP_OBJ_SENTINEL);
+    py_new_file = mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(MP_QSTR_new_file),
+        MP_OBJ_SENTINEL);
+    /* Python must not free them */
+    mp_store_global(MP_QSTR__files, dict);
+
+    mp_store_global(MP_QSTR_files, MP_OBJ_FROM_PTR(&files_obj));
+    mp_store_global(MP_QSTR_save, MP_OBJ_FROM_PTR(&save_obj));
+    mp_store_global(MP_QSTR_load, MP_OBJ_FROM_PTR(&load_obj));
+    mp_store_global(MP_QSTR_new_file, MP_OBJ_FROM_PTR(&new_file_obj));
     mp_store_global(MP_QSTR_delete, MP_OBJ_FROM_PTR(&delete_obj));
     mp_store_global(MP_QSTR_choose_file, MP_OBJ_FROM_PTR(&choose_file_obj));
 }
