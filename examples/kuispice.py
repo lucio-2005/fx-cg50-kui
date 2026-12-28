@@ -18,7 +18,7 @@ def show(title, plot, names):
 
 def simulate():
   # EXIT cancels the simulation, and mistakes appear in a message
-  tr, ac = spice.run("""RLC circuit
+  results = spice.run("""RLC circuit
 v1 in 0 ac 1 pulse(0 5 0 1u)
 r1 in a %g
 l1 a out %gm
@@ -26,9 +26,11 @@ c1 out 0 %gu
 .tran 10u 5m
 .ac dec 50 10 100k
 .end""" % (values["r"], values["l"], values["c"]), kui.progress)
+  # SPICE chooses the order of the analyses, so look for them by their x axis
+  plots = {p.sweep: p for p in results}
   kui.pick("RESULTS", ("Step response", "Frequency response"), lambda i:
-    show("FREQUENCY RESPONSE", ac, ("vdb(out)", "vp(out)")) if i else
-    show("STEP RESPONSE", tr, ("v(out)", "v(in)", "i(v1)")))
+    show("FREQUENCY RESPONSE", plots["frequency"], ("vdb(out)", "vp(out)")) if i else
+    show("STEP RESPONSE", plots["time"], ("v(out)", "v(in)", "i(v1)")))
 
 kui.form("RLC CIRCUIT", (("R (ohm)", "r", float), ("L (mH)", "l", float),
   ("C (uF)", "c", float), ("Simulate", simulate)), values)

@@ -20,7 +20,7 @@ def filter():
   # Frequencies with equal steps on a logarithmic axis
   f = array("d", [10 ** (1 + i / 50) for i in range(251)])
   h = [1 / (1 + 1j * x / 1000) for x in f]
-  gain = [20 * math.log10(abs(z)) for z in h]
+  gain = [20 * math.log(abs(z), 10) for z in h]
   phase = [math.degrees(math.atan2(z.imag, z.real)) for z in h]
   kui.plot("LOW-PASS FILTER", f, (("Gain", gain, "dB"), ("Phase", phase, "deg")),
     "f", "Hz", log="x")
