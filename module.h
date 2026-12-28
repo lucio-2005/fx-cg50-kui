@@ -58,7 +58,8 @@ static inline int is_type(mp_obj_t obj, mp_obj_t type)
     return MP_OBJ_FROM_PTR(mp_obj_get_type(obj)) == type;
 }
 
-/* Add the functions of form.c, dialog.c and files.c, when the module is imported */
+/* Add the functions of form.c, dialog.c, files.c and graph.c, when the module is imported */
 void form_init(void);
 void dialog_init(void);
 void files_init(void);
+void graph_init(void);

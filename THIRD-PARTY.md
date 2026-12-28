@@ -6,7 +6,7 @@
 | Interface fonts, in `core/ui_fonts.h` | [Terminus Font](https://terminus-font.sourceforge.net), Copyright (C) 2020 Dimitar Toshkov Zhekov | SIL Open Font License 1.1, in [`core/LICENSE-Terminus.txt`](core/LICENSE-Terminus.txt) |
 | Formula fonts, in `tex/font_data.h` | X11's "misc-fixed" fonts 6x12 and 5x7 | Public domain |
 | Headers for native modules | [MicroPython](https://micropython.org) and [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) | MIT, below |
-| Integer division | libgcc, from [GCC](https://gcc.gnu.org) | GPL version 3 with the [GCC Runtime Library Exception](https://www.gnu.org/licenses/gcc-exception-3.1.html), which allows using it in programs under any licence |
+| Division and decimals | libgcc, from [GCC](https://gcc.gnu.org) | GPL version 3 with the [GCC Runtime Library Exception](https://www.gnu.org/licenses/gcc-exception-3.1.html), which allows using it in programs under any licence |
 
 ## MicroPython
 

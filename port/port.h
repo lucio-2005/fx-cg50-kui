@@ -43,7 +43,8 @@ uint32_t port_ms(void);
 
 /* The codes of the keys that kui uses, the same as gint's */
 enum {
-    PORT_KEY_F1 = 0x91, PORT_KEY_F5 = 0x95, PORT_KEY_F6 = 0x96,
+    PORT_KEY_F1 = 0x91, PORT_KEY_F2, PORT_KEY_F3, PORT_KEY_F4, PORT_KEY_F5,
+    PORT_KEY_F6,
     PORT_KEY_SHIFT = 0x81, PORT_KEY_ALPHA = 0x71, PORT_KEY_DEL = 0x44,
     PORT_KEY_SQUARE = 0x72, PORT_KEY_POWER = 0x73,
     PORT_KEY_LEFT = 0x85, PORT_KEY_UP = 0x86,
@@ -55,7 +56,7 @@ enum {
     PORT_KEY_COMMA, PORT_KEY_ARROW,
     PORT_KEY_7 = 0x41, PORT_KEY_8, PORT_KEY_9,
     PORT_KEY_4 = 0x31, PORT_KEY_5, PORT_KEY_6,
-    PORT_KEY_1 = 0x21, PORT_KEY_2, PORT_KEY_3,
+    PORT_KEY_1 = 0x21, PORT_KEY_2, PORT_KEY_3, PORT_KEY_ADD, PORT_KEY_SUB,
 };
 
 /* Read the names in a folder. Call port_folder_next() until it returns NULL, with

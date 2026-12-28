@@ -38,6 +38,8 @@ void ui_open(ui_screen_t *s);
 int ui_full(int window);
 /* Close the screen on top, if there's one */
 void ui_back(void);
+/* The screen with an id, or NULL */
+ui_screen_t *ui_find(unsigned int id);
 /* The screen on top, or NULL */
 ui_screen_t *ui_top(void);
 void ui_timer(ui_screen_t *s, int period);

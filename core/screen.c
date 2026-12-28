@@ -52,11 +52,16 @@ static int remaining(ui_screen_t *s)
     return passed >= (uint32_t)s->period ? 0 : s->period - (int)passed;
 }
 
-int ui_exists(unsigned int id)
+ui_screen_t *ui_find(unsigned int id)
 {
     for(int i = 0; i < count; i++)
-        if(screens[i]->id == id) return 1;
-    return 0;
+        if(screens[i]->id == id) return screens[i];
+    return NULL;
+}
+
+int ui_exists(unsigned int id)
+{
+    return ui_find(id) != NULL;
 }
 
 static int on_top(unsigned int id)

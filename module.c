@@ -522,6 +522,7 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw,
     form_init();
     dialog_init();
     files_init();
+    graph_init();
     TeX_use_builtin_font();
     TeX_intf_pixel(draw_pixel);
     TeX_intf_line(draw_line);
