@@ -1,27 +1,35 @@
-# Simulates a circuit with SPICE and shows its progress. It also needs spice.mpy,
+# Simulates a circuit with SPICE and shows the graphs. It also needs spice.mpy,
 # from https://github.com/lucio-2005/fx-cg50-spice
 import kui
 import spice
 
-values = {"r": 1.0, "c": 1.0}
+values = {"r": 100.0, "l": 10.0, "c": 1.0}
+
+def unit(name):
+  if name.startswith("vdb"): return "dB"
+  if name.startswith("vp"): return "deg"
+  return "A" if name.startswith("i") else "V"
+
+def show(title, plot, names):
+  """Graph of some signals of an analysis"""
+  kui.plot(title, plot[plot.sweep], [(n, plot[n], unit(n)) for n in names],
+    "t" if plot.sweep == "time" else "f", "s" if plot.sweep == "time" else "Hz",
+    "x" if plot.xlog else "")
 
 def simulate():
   # EXIT cancels the simulation, and mistakes appear in a message
-  try:
-    tr, = spice.run("""RC step response
-v1 in 0 pulse(0 5 0)
-r1 in out %gk
+  tr, ac = spice.run("""RLC circuit
+v1 in 0 ac 1 pulse(0 5 0 1u)
+r1 in a %g
+l1 a out %gm
 c1 out 0 %gu
-.tran 10u 20m
-.end""" % (values["r"], values["c"]), kui.progress)
-  except kui.Cancel: return
-  except Exception as e: return kui.message(e)
-  t, v = tr["time"], tr["v(out)"]
-  def row(i):
-    i = i * (len(t) - 1) // 50
-    return "%6.2f ms  %.3f V" % (t[i] * 1000, v[i])
-  kui.pick("V(OUT)", (51, row))
+.tran 10u 5m
+.ac dec 50 10 100k
+.end""" % (values["r"], values["l"], values["c"]), kui.progress)
+  kui.pick("RESULTS", ("Step response", "Frequency response"), lambda i:
+    show("FREQUENCY RESPONSE", ac, ("vdb(out)", "vp(out)")) if i else
+    show("STEP RESPONSE", tr, ("v(out)", "v(in)", "i(v1)")))
 
-kui.form("RC CIRCUIT", (("R (kohm)", "r", float), ("C (uF)", "c", float),
-  ("Simulate", simulate)), values)
+kui.form("RLC CIRCUIT", (("R (ohm)", "r", float), ("L (mH)", "l", float),
+  ("C (uF)", "c", float), ("Simulate", simulate)), values)
 kui.run()
