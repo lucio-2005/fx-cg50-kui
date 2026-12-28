@@ -40,6 +40,10 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   for i in range(5): kui_pc.keys += [KEY_EXE, KEY_EXIT, KEY_DOWN]
   kui_pc.keys += [KEY_EXIT]
   import plots
+  kui_pc.keys = []
+  for i in range(4): kui_pc.keys += [KEY_EXE, KEY_EXIT, KEY_DOWN]
+  kui_pc.keys += [KEY_EXIT]
+  import charts
   kui.delete(sketch.__file__.replace("sketch.py", "sketch.set"))
   sys.exit()
 
@@ -640,6 +644,84 @@ for i in range(60):
   while kui._blocks(): kui.back()
 gc.threshold(20000)
 assert kui._errors() == errors
+
+# Smith chart: known impedances are on the right pixels. The center is at (98, 110)
+# and the radius is 71 pixels.
+import cmath
+def marks(color):
+  p = [(x, y) for x in range(6, 191) for y in range(28, 193) if kui_pc.pixel(x, y) == color]
+  assert p, "point not found"
+  return (min(x for x, _ in p) + max(x for x, _ in p)) / 2, (min(y for _, y in p) + max(y for _, y in p)) / 2
+kui_pc.last = b""
+for kind, v, g in (("z", 0, -1), ("z", inf, 1), ("z", 50, 0), ("z", 50j, 1j), ("z", -50j, -1j), ("z", 25, -1 / 3),
+    ("z", 25 + 50j, (25 + 50j - 50) / (25 + 50j + 50)), ("y", .02, 0), ("y", 0, 1), ("y", inf, -1), ("y", .02j, -1j),
+    ("s", .5 - .5j, .5 - .5j), ("z", 100, 1 / 3)):
+  kui.smith("S", [("P", v)], kind=kind)
+  scenes.press("F1")
+  kui._draw(); kui.show(); kui.back()
+  g = complex(g)
+  x, y = marks(BLUE)
+  assert abs(x - 98 - 71.1 * g.real) <= 1.5 and abs(y - 110 + 71.1 * g.imag) <= 1.5, (kind, v, x, y)
+# Polar: the outer circle has a round value
+for v, top in ((1, 1), (.7, .8), (30, 30), (3j, 3), (-2.2 - 2j, 3)):
+  kui.polar("P", [("P", v)])
+  scenes.press("F1")
+  kui._draw(); kui.show(); kui.back()
+  g = complex(v) / top
+  x, y = marks(BLUE)
+  assert abs(x - 98 - 71.1 * g.real) <= 1.5 and abs(y - 110 + 71.1 * g.imag) <= 1.5, (v, x, y)
+kui_pc.last = None
+
+# The texts
+def texts(f, *args, **options):
+  kui.smith("S", [("P", args[0])], *args[1:], **options) if f == "smith" else kui.polar("P", [("P", args[0])], *args[1:])
+  t = kui._info(0, 0)
+  kui.back()
+  return t
+assert texts("smith", 25 + 50j, [1e9]) == ["f=1.0000GHz", "Z=25.00", " +j50.00 ohm", "L=7.958nH", "S=0.6202",
+  "angle=82.9deg", "SWR=4.266", "RL=4.150dB"], texts("smith", 25 + 50j, [1e9])
+assert texts("smith", 50 - 50j, [1e6])[3] == "C=3.183nF"
+assert texts("smith", 50) == ["Z=50.00", " +j0 ohm", "S=0", "angle=0.0deg", "SWR=1.000", "RL=inf"]
+assert texts("smith", inf)[0] == "Z=open" and texts("smith", 0)[-2:] == ["SWR=inf", "RL=0dB"]
+assert texts("polar", 3 + 4j) == ["r=5.000", "angle=53.1deg", "re=3.000", "im=4.000"]
+assert texts("polar", ([30, 60], [2, 1])) == ["r=2.000", "angle=30.0deg"]
+assert [kui.si(1234), kui.si(1234, 3, "V"), kui.si(-4.7e-9, 2, "F"), kui.si(0), kui.si(nan)] == [
+  "1234", "1.23kV", "-4.7nF", "0", "-"], kui.si(1234)
+
+# Strange values, and random keys
+for i in range(600):
+  n = random.choice((0, 1, 2, 5, 60))
+  one = lambda: random.choice((nan, inf, -inf, 0, 1, -50, 1e300, 1e-300, 50j, complex(nan, 1), complex(inf, inf),
+    complex(random.uniform(-99, 200), random.uniform(-150, 150)))) if i % 3 else complex(random.random() * 200, random.random() * 200 - 100)
+  curves = [("c%d" % k, [one() for _ in range(n)]) for k in range(random.randrange(1, 9))]
+  if i % 2: kui.smith("S", curves, random.choice((None, range(n), [1e9] * 3)), z0=random.choice((50, 75 + 1j)),
+    kind=random.choice("zys"))
+  else: kui.polar("P", curves, random.choice((None, range(n))))
+  for k in range(10):
+    kui._draw()
+    kui._press(random.choice((KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ADD, KEY_SUB)))
+  kui._draw()
+  while kui._blocks(): kui.back()
+for f in (lambda: kui.smith("x", []), lambda: kui.smith("x", [("a", 1)], kind="q"), lambda: kui.polar("x", [("a", 1)] * 9),
+    lambda: kui.smith("x", [("a", 1, "z")]), lambda: kui.si(1, 9)):
+  raises(f, ValueError)
+for f in (lambda: kui.smith("x", 5), lambda: kui.smith("x", [("a", ["b"])]), lambda: kui.smith("x", [(1, 1)]),
+    lambda: kui.smith(), lambda: kui.polar("x", [("a", 1)], foo=1), lambda: kui.plot(*([1] * 30))):
+  raises(f, TypeError)
+assert kui._blocks() == 0
+errors = kui._errors()
+kui_pc.keys = ([KEY_EXE, KEY_ADD, KEY_RIGHT, KEY_EXIT, KEY_DOWN, KEY_EXE, KEY_UP, KEY_EXE, KEY_F3, KEY_LEFT, KEY_EXIT, KEY_EXIT]
+  + [KEY_DOWN, KEY_EXE, KEY_DOWN, KEY_EXIT] * 2 + [KEY_EXIT])
+import charts
+assert kui_pc.keys == [] and kui._errors() == errors, (kui_pc.keys, kui._errors())
+for i in range(40):
+  kui_pc.keys = [random.choice(ALL + [KEY_EXE, KEY_DOWN, KEY_ADD, KEY_F1, KEY_F3]) for _ in range(150)] + [None]
+  gc.threshold(2000 if i % 4 == 0 else 50000)
+  sys.modules.pop("charts", None)
+  try: import charts
+  except KeyboardInterrupt: pass
+  while kui._blocks(): kui.back()
+gc.threshold(20000)
 print("graphs ok")
 
 # Values that are kept in files
@@ -859,6 +941,10 @@ def open_all():
   kui.pick("L", ["a", "b"])
   kui.form("F", scenes.FIELDS, {"t": 1})
   kui.plot("G", None, [("a", [1, 2, 3]), ("b", [3, 1, 2])])
+  kui._draw()
+  kui.smith("S", [("a", [1, 2j, 30])])
+  kui._press(KEY_F3)
+  kui._press(KEY_F3)
   kui._draw()
   kui.ask(s)
   kui._draw()

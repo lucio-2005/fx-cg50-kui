@@ -131,6 +131,25 @@ GRAPHS = [graph("", *TWO), graph("F1", *TWO), graph("ADD ADD ADD DOWN RIGHT", *T
   graph("F1", None, [("Line", ([0, 1, 1, 0, 0], [0, 0, 1, 1, .5])),
     ("Points", ([.5, .2], [.5, .7]), "", "points")])]
 
+# Charts: known impedances, the grids, zoom, and polar
+IMPEDANCES = [25 + 5j * (i - 10) for i in range(31)]
+def chart(keys, function, *args, **options):
+  def draw():
+    function("CHART", *args, **options)
+    for k in keys.split(): kui._draw(); press(k)
+    kui._draw()
+    while kui._blocks(): kui.back()
+  return draw
+KNOWN = [("Short", 0), ("Open", float("inf")), ("Matched", 50), ("j50", 50j)]
+LINE = [("Z", IMPEDANCES), ("Load", 100 - 25j)]
+FREQUENCIES = [1e6 * (i + 1) for i in range(31)]
+SPIRAL = [(i / 40) * (1j if i % 2 else 1) for i in range(41)]
+CHARTS = [chart("", kui.smith, KNOWN), chart("F1", kui.smith, KNOWN, kind="z"),
+  chart("RIGHT RIGHT F4", kui.smith, LINE, FREQUENCIES), chart("F3 F1", kui.smith, LINE),
+  chart("F3 F3 DOWN", kui.smith, LINE), chart("ADD ADD RIGHT", kui.smith, LINE),
+  chart("RIGHT", kui.polar, [("Spiral", SPIRAL), ("Two", ([0, 90], [.5, .25]))]),
+  chart("F1", kui.polar, [("Circle", lambda a: 2), ("Points", [1, 1j, -3], "points")])]
+
 def free():
   kui.title("FREE DRAWING")
   for i in range(3):
@@ -141,4 +160,4 @@ def free():
   kui.rect(100, 160, 90, 170, 0)
   kui.text(390, 200, "Cut at the side")
   kui.text(-20, -5, "Cut")
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS

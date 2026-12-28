@@ -40,6 +40,9 @@ def graph(key):
 curves = measure(lambda: graph(KEY_F2))
 cursor = measure(lambda: graph(KEY_LEFT))
 kui.back()
+kui.smith("SPEED", scenes.LINE, scenes.FREQUENCIES)
+smith = measure(lambda: graph(KEY_F2))
+kui.back()
 t = time.monotonic()
 for i in range(20): kui.show()
 showing = (time.monotonic() - t) / 20
@@ -95,7 +98,8 @@ kui.line(1, "Memory      :%d kB, %d lost" % (used // 1024, max(lost, 0)))
 kui.line(2, "Loading     :%d ms, saving %d ms" % (load * 1000, saving * 1000))
 kui.line(3, "Drawing     :%d, form %d, show %d ms" % (drawing * 1000, form * 1000,
   showing * 1000))
-kui.line(4, "Graph       :%d ms, cursor %d ms" % (curves * 1000, cursor * 1000))
+kui.line(4, "Graph       :%d, move %d, smith %d ms" % (curves * 1000,
+  cursor * 1000, smith * 1000))
 kui.line(5, "Timer       :%d ms, stack %d + %d" % (timer * 1000, levels[0],
   (levels[-1] - levels[0]) // 5))
 kui.line(6, "all passed" if ok else "FAILED %s, files %s" % (wrong, files), False,
