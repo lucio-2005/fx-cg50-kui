@@ -29,7 +29,14 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   kui_pc.keys = [KEY_EXE, KEY_RIGHT, KEY_EXE, KEY_F3, KEY_F4, KEY_EXIT, KEY_DOWN, KEY_EXE,
     KEY_F2, KEY_LOG, KEY_EXIT, KEY_F1, KEY_EXIT, KEY_EXIT, KEY_F1]
   import sketch
-  kui.delete("sketch.set")
+  kui_pc.keys = [KEY_EXE, KEY_DOWN, KEY_EXE] + [KEY_EXE] * 12 + [KEY_EXIT, KEY_EXIT]
+  import flash
+  def broken(): return [1][len(PAGES) + 9] / 0
+  PAGES = ()
+  kui_pc.keys = [KEY_EXE, KEY_EXIT, KEY_EXIT]
+  kui.pick("LIST", ["Broken"], lambda i: broken())
+  kui.run()
+  kui.delete(sketch.__file__.replace("sketch.py", "sketch.set"))
   sys.exit()
 
 from expected import EXPECTED
@@ -74,6 +81,7 @@ while presses < 100000:
   except KeyboardInterrupt: pass
   presses += n - len(kui_pc.keys)
   while kui._blocks(): kui.back()
+assert kui_pc.errors == 0
 print("random keys ok")
 
 # Screens on top of each other
@@ -118,15 +126,34 @@ for f in (a, lambda: kui.menu("x", ())):
 test([KEY_EXIT] * 8)
 kui.back()
 
-# An error leaves the screens as they are
-def oops(k): raise OSError
-kui.screen(shot("x"), oops)
-kui_pc.keys = [KEY_UP]
-try: kui.run()
-except OSError: pass
-else: raise AssertionError("no error")
-assert kui._blocks() == 1
-kui.back()
+# An error appears in a message, and then the program goes on
+def oops(k=None): raise OSError("oops")
+assert test([KEY_UP, KEY_EXIT, KEY_EXIT, KEY_EXIT], a, lambda: kui.screen(shot("x"), lambda k:
+  oops() if k == KEY_UP else None)) == ["x", "x", "x", "a"]
+# In draw() it also closes the screen, and in a timer it stops it
+assert test([KEY_EXIT, KEY_EXIT], a, lambda: kui.screen(oops)) == ["a", "a"]
+assert test([0, 0, KEY_EXIT, 0, 0, KEY_EXIT], a, lambda: kui.timer(50, oops)) == ["a"] * 3
+# If no screens are left, the shell shows it
+def no_error(f, error):
+  try: f()
+  except error: return
+  raise AssertionError("no error")
+no_error(lambda: test([], lambda: kui.screen(oops)), OSError)
+assert kui._blocks() == 0
+# Windows that were open are closed, and the message appears over 8 screens. Cancel does the same without a message.
+def later(s):
+  kui.timer(50, oops)
+  raise ValueError("no")
+kui_pc.keys = [KEY_UP, KEY_1, KEY_EXE, 0, 0] + [KEY_EXIT] * 9
+for i in range(7): a()
+kui.screen(shot("x"), lambda k: kui.ask("?", (str, later)) if k == KEY_UP else None)
+kui.run()
+assert kui_pc.keys == [] and kui._blocks() == 0, (kui_pc.keys, kui._blocks())
+def cancel(k):
+  if k == KEY_UP: raise kui.Cancel
+assert test([KEY_UP, KEY_EXIT, KEY_EXIT], a, lambda: kui.screen(shot("x"), cancel)
+  ) == ["x", "x", "a"]
+assert test([], lambda: kui.screen(lambda: cancel(KEY_UP))) == []
 
 # Timers, also over midnight, with keys in between and under another screen
 for start in (0, kui_pc.DAY - 60):
@@ -310,6 +337,7 @@ for i in range(100):
   except KeyboardInterrupt: pass
   while kui._blocks(): kui.back()
 print("forms ok")
+errors = kui_pc.errors
 
 # Lists
 def pick(items, keys, chosen=None, fkeys=()):
@@ -391,8 +419,11 @@ kui.run()
 assert kui._blocks() == 0
 # Too many
 for i in range(8): kui.screen(shot("x"))
-for f in (yes, lambda: kui.message("x"), lambda: kui.ask("x")): raises(f, RuntimeError)
-for i in range(8): kui.back()
+kui._test(True)
+for i in range(4): kui.message("x")
+for f in (yes, lambda: kui.message("x"), lambda: kui.ask("x"), a): raises(f, RuntimeError)
+kui._test(False)
+for i in range(12): kui.back()
 
 # Progress: at most 5 pictures each second, but always the first and the last
 def work():
@@ -423,6 +454,8 @@ for i in range(100):
   except (KeyboardInterrupt, IndexError): pass
   while kui._blocks(): kui.back()
 gc.threshold(20000)
+
+assert kui_pc.errors == errors
 
 # The example with SPICE: a run, a mistake, and cancelling
 class spice:
@@ -508,7 +541,7 @@ assert answer([KEY_DOWN, KEY_DOWN, KEY_EXE], choose) == FOLDER + "A.TXT"
 assert answer([KEY_DOWN, KEY_EXE, KEY_DOWN, KEY_EXE], choose) == FOLDER + "sub/d.txt"
 assert answer([KEY_DOWN, KEY_EXE, KEY_EXE, KEY_UP, KEY_EXE], choose) == FOLDER + "b.txt"
 assert answer([KEY_EXE] * 30 + [KEY_LEFT, KEY_EXIT], lambda: kui.choose_file(FOLDER)) is None
-for a in (("x",), ("",), (1,), ("/nowhere",)): raises(lambda: kui.choose_file(*a))
+for a in (("x",), (1,), ("/nowhere",)): raises(lambda: kui.choose_file(*a))
 # A new file: adds the ending, asks before replacing, and refuses some letters
 new = lambda n, e=".txt": lambda: kui.new_file("Name?", FOLDER + n, e)
 assert answer([KEY_LOG, KEY_EXE], new("")) == FOLDER + "B.txt"
@@ -518,8 +551,36 @@ assert answer([KEY_EXE, KEY_F1], new("b")) == FOLDER + "b.txt"
 assert answer([KEY_EXE, KEY_F6, KEY_LOG, KEY_EXE], new("b")) == FOLDER + "bB.txt"
 assert answer([KEY_EXE, KEY_EXIT, KEY_DEL, KEY_EXE], new("z?")) == FOLDER + "z.txt"
 
+# Names without a folder are in the program's folder, whoever imports it
+with open(FOLDER + "sub/prog.py", "w") as f: f.write("""import kui
+def save(v): kui.save("here", v)
+def load(): return kui.load("here")
+def files(): return kui.files(), kui.files("", ".TXT"), kui.files("../sub") == kui.files()
+def delete(): kui.delete("here")
+def new(n): return kui.new_file("?", n, ".txt")
+def choose(): return kui.choose_file("", ".txt")
+""")
+sys.path.append(FOLDER + "sub")
+import prog
+prog.save(7)
+assert prog.load() == 7 and kui.load(FOLDER + "sub/here") == 7
+assert prog.files() == (["d.txt", "here", "prog.py"], ["d.txt"], True)
+prog.delete()
+assert prog.load() is None
+assert answer([KEY_EXE], lambda: prog.new("n")) == FOLDER + "sub/n.txt"
+assert answer([KEY_EXE], lambda: prog.new("/x/n")) == "/x/n.txt"
+assert answer([KEY_EXE, KEY_F1], lambda: prog.new("d")) == FOLDER + "sub/d.txt"
+assert answer([KEY_DOWN, KEY_EXE], prog.choose) == FOLDER + "sub/d.txt"
+# How PythonExtra+ writes it, a program in the top folder, and the shell
+for file, folder in (("build/x.py", "/build/"), ("/x.py", "/"), ("x.py", "/"), (None, "/"),
+    ("//a//b//x.py", "/a//b/")):
+  if file: prog.__file__ = file
+  else: del prog.__file__
+  assert answer([KEY_EXE], lambda: prog.new("n")) == folder + "n.txt", file
+kui.delete(FOLDER + "sub/prog.py")
+
 # The example: paint, save, clear, open, set up, and the settings are kept
-os.chdir(FOLDER)
+EXAMPLES = os.getcwd() + "/examples/"
 def sketch(keys):
   sys.modules.pop("sketch", None)
   kui_pc.keys = keys
@@ -528,16 +589,49 @@ def sketch(keys):
   return sketch
 s = sketch([KEY_EXE, KEY_RIGHT, KEY_EXE, KEY_F2, KEY_LOG, KEY_EXE, KEY_EXIT, KEY_F4, KEY_F3,
   KEY_F3, KEY_EXIT, KEY_EXE, KEY_EXIT, KEY_F6, KEY_EXIT, KEY_F1])
-assert s.picture == {(6, 5): 2} and kui.load("B.pic") == {(5, 5): 0, (6, 5): 0}
+assert s.picture == {(6, 5): 2} and kui.load(EXAMPLES + "B.pic") == {(5, 5): 0, (6, 5): 0}
 assert sketch([KEY_EXIT]).settings["color"] == "Green"
 # AC/ON also keeps them, and nothing is written without changes
 raises(lambda: sketch([KEY_F3, KEY_F2, None]), KeyboardInterrupt)
 while kui._blocks(): kui.back()
-assert kui.load("sketch.set")["color"] == "Red"
-kui.save("sketch.set", {"color": "Red", "grid": True, "x": 1})
-kui.delete("sketch.set")
-kui.delete("B.pic")
+assert kui.load(EXAMPLES + "sketch.set")["color"] == "Red"
+kui.save(EXAMPLES + "sketch.set", {"color": "Red", "grid": True, "x": 1})
+kui.delete(EXAMPLES + "sketch.set")
+kui.delete(EXAMPLES + "B.pic")
 print("files ok")
+
+# The flashcards: 8 cards, one of them not known the first time
+def flash(keys):
+  sys.modules.pop("flash", None)
+  kui_pc.keys = keys
+  import flash
+choose = [KEY_EXE, KEY_DOWN, KEY_EXE]
+errors = kui_pc.errors
+flash(choose + [KEY_EXE, KEY_F2] + [KEY_EXE, KEY_F1] * 8 + [KEY_EXIT, KEY_EXIT])
+assert kui_pc.keys == [] and kui._blocks() == 0
+for i in range(100):
+  try: flash(choose + [random.choice(ALL + [KEY_EXE] * 9) for _ in range(200)] + [None])
+  except KeyboardInterrupt: pass
+  while kui._blocks(): kui.back()
+assert kui_pc.errors == errors
+
+# The programs in the README and the manual
+def programs(path):
+  with open(path) as f: return [p.split("```")[0] for p in f.read().split("```python\n")[1:]]
+manual = programs(EXAMPLES + "../docs/manual.md")
+readme = programs(EXAMPLES + "../README.md")
+for code, keys, shown_errors in (
+    (readme[0], [KEY_1, KEY_F6, KEY_EXIT], 0),
+    (manual[0], [KEY_UP, KEY_EXIT], 0),
+    (manual[1], [KEY_UP, KEY_EXE, KEY_EXIT, KEY_UP, KEY_0, KEY_EXE, KEY_EXE, KEY_EXIT, KEY_EXIT], 1),
+    (manual[2], [KEY_F1, KEY_5, KEY_EXE, KEY_2, KEY_EXE, KEY_F1, KEY_5, KEY_EXE, KEY_0, KEY_EXE,
+      KEY_EXIT, KEY_F2, KEY_F1, KEY_EXIT], 0)):
+  errors = kui_pc.errors
+  kui_pc.keys = keys
+  exec(code, {"__name__": "app"})
+  assert kui_pc.keys == [] and kui._blocks() == 0, (code, kui_pc.keys)
+  assert kui_pc.errors - errors == shown_errors, code
+print("manual ok")
 
 # Wrong arguments raise errors and leave nothing behind
 for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),

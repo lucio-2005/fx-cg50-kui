@@ -2,6 +2,7 @@
 # 0 is no key until the timer, and -1 is coming back from the main menu.
 keys = []
 shown = 0
+errors = 0    # shown by kui in a message
 clock = 0     # milliseconds
 DAY = 24 * 3600 * 1000
 save = None   # name for the pictures, such as "/tmp/screen"

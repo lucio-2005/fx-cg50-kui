@@ -46,8 +46,8 @@ timer = time.monotonic() - t
 # Screens that open other ones and wait for them, to check the stack
 levels = []
 def deeper():
-  levels.append(1)
-  if len(levels) == 7:
+  levels.append(kui._stack())
+  if len(levels) == 6:
     while kui._blocks(): kui.back()
     return
   kui.screen(wait)
@@ -55,19 +55,14 @@ def deeper():
   kui.run()
 deeper()
 
-# A file: write, find, read and delete it. A computer may not allow it in "/".
-FOLDER = "/"
-try:
-  import kui_pc
-  FOLDER = "./"
-except ImportError: pass
+# A file next to this one: write, find, read and delete it
 VALUE = {"a": [1, -2.5, None, True], (1, 2): "caff\u00e8\n'\"", 3: ()}
 t = time.monotonic()
-kui.save(FOLDER + "kuitest.txt", VALUE)
+kui.save("kuitest.txt", VALUE)
 saving = time.monotonic() - t
-files = "kuitest.txt" in kui.files(FOLDER, ".TXT") and kui.load(FOLDER + "kuitest.txt") == VALUE
-kui.delete(FOLDER + "kuitest.txt")
-files = files and "kuitest.txt" not in kui.files(FOLDER) and kui.load(FOLDER + "kuitest.txt", 5) == 5
+files = "kuitest.txt" in kui.files("", ".TXT") and kui.load("kuitest.txt") == VALUE
+kui.delete("kuitest.txt")
+files = files and "kuitest.txt" not in kui.files() and kui.load("kuitest.txt", 5) == 5
 
 # Memory, after drawing everything many times
 # A leak would lose some every time
@@ -80,14 +75,15 @@ for i in range(3):
   gc.collect()
   lost = min(lost, free - gc.mem_free())
 
-ok = not wrong and files and len(levels) == 7 and not kui._blocks() and lost < 32 and 0.45 < timer < 0.7
+ok = not wrong and files and len(levels) == 6 and not kui._blocks() and lost < 32 and 0.45 < timer < 0.7
 kui.status(("Test",))
 kui.line(0, "Screens     :%d of %d right" % (len(EXPECTED) - len(wrong), len(EXPECTED)))
 kui.line(1, "Memory      :%d kB, %d lost" % (used // 1024, max(lost, 0)))
 kui.line(2, "Loading     :%d ms" % (load * 1000))
 kui.line(3, "Drawing     :%d ms, form %d ms" % (drawing * 1000, form * 1000))
 kui.line(4, "Showing     :%d ms, saving %d ms" % (showing * 1000, saving * 1000))
-kui.line(5, "Timer       :%d ms, should be 500" % (timer * 1000))
+kui.line(5, "Timer       :%d ms, stack %d + %d" % (timer * 1000, levels[0],
+  (levels[-1] - levels[0]) // 5))
 kui.line(6, "all passed" if ok else "FAILED %s, files %s" % (wrong, files), False,
   0x0480 if ok else 0xf800)
 kui.fkeys(("", "", "", "", "", "EXIT"))
