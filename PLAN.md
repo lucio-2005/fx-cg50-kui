@@ -135,10 +135,10 @@ Target: about 60 kB for `kui.mpy`, with fonts and formulas.
 - [x] File picker, load, save, settings kept between runs
 - [x] Free drawing area that receives its own keys
 
-**1e. Python side** (written and tested on a computer, not yet on the calculator)
-- [ ] Every feature above available from a script
-- [ ] Python errors appear in a dialog; AC/ON always stops the script
-- [ ] Short manual with examples
+**1e. Python side**
+- [x] Every feature above available from a script
+- [x] Python errors appear in a dialog; AC/ON always stops the script
+- [x] Short manual with examples
 
 **Demo:** flashcards from a text file, with formulas on the cards, in about 30
 lines of Python.
@@ -151,15 +151,17 @@ key presses cause no crash on the computer.
 Target: about 20 kB.
 
 - [ ] **2a. Basics:** axes, grid, automatic scale, SI prefixes on axes, line,
-      scatter, bar
+      scatter, bar (written, not yet tested on the calculator)
 - [ ] **2b. Interaction:** cursor with values, zoom, pan, up to 8 curves,
-      signal picker
-- [ ] **2c. Engineering:** log axes, second vertical axis, Bode, polar
+      signal picker (written, not yet tested on the calculator)
+- [ ] **2c. Engineering:** logarithmic axes and second vertical axis (written,
+      not yet tested on the calculator), Bode, polar
 - [ ] **2d. Smith chart:** impedance and admittance grids, points and curves,
       SWR circle, readout of Z, reflection coefficient and SWR
-- [ ] Link `fastfp.c`, as this is the first part that uses decimals
-- [ ] Reads Python's `array('d')` directly, without copying it
-- [ ] Moving the cursor doesn't redraw the curves
+- [ ] Measure the speed on the calculator with GCC's decimals, and link
+      `fastfp.c` if it's needed
+- [x] Reads Python's `array('d')` directly, without copying it
+- [x] Moving the cursor doesn't calculate the curves again
 
 **Demo:** the job of `examples/spiceplot.py` in the SPICE repository, and a load
 moving along a transmission line on the Smith chart.

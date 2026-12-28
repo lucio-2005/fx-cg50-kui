@@ -6,7 +6,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). It looks lik
 |:-:|:-:|
 | ![Menu with three coloured icons](.github/menu.png) | ![List with a selected row and a formula below it](.github/list.png) |
 
-**This is an early version.** It has menus, lists, forms, windows and formulas, but graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
+**This is an early version.** It has menus, lists, forms, windows, formulas and graphs, but Smith charts, tables, circuits and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
@@ -106,6 +106,39 @@ try: tr, = spice.run(netlist, kui.progress)
 except kui.Cancel: print("Cancelled")
 ```
 
+### Graphs
+
+```python
+import math
+kui.plot("FUNCTIONS", (-10, 10), (("sin(x)", math.sin), ("x^2/50", lambda x: x * x / 50)))
+kui.plot("CHARGING", t, (("Voltage", v, "V"), ("Current", i, "A")), "t", "s")
+```
+
+`kui.plot(title, x, curves, name="x", unit="", log="", y=None)` opens a screen with a graph:
+
+- `x` is a list or array with the values of the x axis, or `(first, last)` for equal steps, or `None` for 0, 1, 2...
+- `curves` has up to 8 tuples `(name, y, unit, style)`. The last two are optional.
+  - `y` is a list or array, a function that kui calls, or `(x, y)` for a curve with its own x values.
+  - Curves with another unit than the first one use a second axis on the right.
+  - The style is `"line"`, `"points"` or `"bars"`.
+- `name` and `unit` are for the x axis. Units get prefixes, such as `mV`, except `dB`, `deg` and `%`.
+- `log` is `"x"`, `"y"` or `"xy"` for logarithmic axes.
+- `y` is `(lowest, highest)` for an axis that doesn't follow the curves.
+
+Values that can't be drawn, such as infinity, leave a gap. For complex numbers, it's the absolute value. An `array("d")` is used directly, without a copy, so it needs the least memory.
+
+| Key | |
+|-|-|
+| Left and right | Move the cursor. It goes faster after a while |
+| Up and down | Next curve |
+| + and - | Zoom at the cursor. The y axis follows the curves |
+| F1 | Change between moving the cursor and moving the graph |
+| F2 | Show everything again |
+| F3 | Choose which curves are visible |
+| F4 | Type the ends of the axes |
+
+See [`examples/plots.py`](examples/plots.py), and [`examples/kuispice.py`](examples/kuispice.py) for the results of [SPICE](https://github.com/lucio-2005/fx-cg50-spice).
+
 ### Files
 
 A name without `/` at the start is in the folder of the program that uses it, so each program keeps its files next to it. `/name` is in the calculator's top folder.
@@ -178,8 +211,9 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 
 | File | |
 |-|-|
-| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c) | The functions for Python |
+| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c) | The functions for Python |
 | [`core`](core) | The interface: theme, fonts and drawing |
+| [`plot`](plot) | Graphs |
 | [`tex`](tex) | Formulas |
 | [`port`](port) | Connection to the calculator, or to a computer for tests |
 | [`examples`](examples), [`tests`](tests) | Python programs |

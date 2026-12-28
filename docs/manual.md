@@ -98,7 +98,8 @@ The file is next to the program. `finally` also saves it if AC/ON is pressed. On
 - `draw` is called often, so do long calculations before opening the screen.
 - For something slow, call `kui.progress(percent, "Text")` regularly. EXIT then stops it with `kui.Cancel`, which goes back to the screen if you don't catch it.
 - AC/ON always stops the program.
+- `kui.plot("SINE", (0, 10), [("sin", math.sin)])` opens a graph with a cursor and zoom. It can also show lists of values.
 - `kui.timer(1000, function)` calls a function every second while the screen on top is visible.
 - Windows can open other windows, but only a few inside each other: the calculator has little memory for this.
 
-More examples are in [`examples`](../examples): [`flash.py`](../examples/flash.py) shows flashcards from a text file, [`list.py`](../examples/list.py) has lists and windows, and [`sketch.py`](../examples/sketch.py) draws freely.
+More examples are in [`examples`](../examples): [`flash.py`](../examples/flash.py) shows flashcards from a text file, [`list.py`](../examples/list.py) has lists and windows, [`plots.py`](../examples/plots.py) has graphs, and [`sketch.py`](../examples/sketch.py) draws freely.
