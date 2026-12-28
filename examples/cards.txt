@@ -1,0 +1,8 @@
+Ohm's law :: $V=RI
+Area of a circle :: $A=\pi r^2
+$\frac{d}{dx}\sin x :: $\cos x
+$\int\frac{1}{x}\,dx :: $\ln\left|x\right|+C
+Quadratic formula :: $x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}
+Impedance of a capacitor :: $Z=\frac{1}{j\omega C}
+Unit of capacitance :: Farad
+$\begin{vmatrix}a&b\\c&d\end{vmatrix} :: $ad-bc
