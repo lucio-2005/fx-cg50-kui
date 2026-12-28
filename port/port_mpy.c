@@ -16,8 +16,20 @@ SAME(KEY_ALPHA); SAME(KEY_DEL); SAME(KEY_SQUARE); SAME(KEY_POWER);
 static pe_native_api_t const *api;
 uint16_t *port_screen;
 
+static char *stack;
+
+int port_stack(void)
+{
+    char here;
+    char *volatile address = &here;
+    return stack - address;
+}
+
 void port_init(void)
 {
+    char here;
+    char *volatile address = &here;
+    stack = address;
     api = pe_native_api_get();
     port_screen = *api->gint_vram;
 }

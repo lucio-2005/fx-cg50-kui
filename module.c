@@ -92,7 +92,10 @@ static mp_obj_t formula(size_t n_args, mp_obj_t const *args)
     int x = get_int(args[0]), y = get_int(args[1]);
     char const *str = mp_obj_str_get_str(args[2]);
     int color = n_args > 3 ? get_int(args[3]) : BLACK;
+    int align = n_args > 4 ? get_int(args[4]) : 0;
 
+    if(align < 0 || align > 2)
+        mp_raise_ValueError(MP_ERROR_TEXT("align must be from 0 to 2"));
     port_draw();
     memory_failed();
     struct TeX_Env *e = TeX_parse(str, 1);
@@ -103,11 +106,11 @@ static mp_obj_t formula(size_t n_args, mp_obj_t const *args)
     }
     mp_obj_t size[2] = { mp_obj_new_int(TeX_width(e)),
         mp_obj_new_int(TeX_height(e)) };
-    TeX_draw(e, x, y, color);
+    TeX_draw(e, x - TeX_width(e) * align / 2, y, color);
     TeX_free(e);
     return mp_obj_new_tuple(2, size);
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(formula_obj, 3, 4, formula);
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(formula_obj, 3, 5, formula);
 
 /*** Free drawing ***/
 
@@ -229,7 +232,7 @@ static void call(mp_obj_t function)
 void screen_open(void const *values, size_t size)
 {
     /* Check this first, so that there's nothing to free */
-    if(ui_full())
+    if(ui_full(((ui_screen_t const *)values)->window))
         mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("too many screens"));
     ui_screen_t *s = port_calloc(1, size);
     if(!s)
@@ -238,16 +241,20 @@ void screen_open(void const *values, size_t size)
     ui_open(s);
 }
 
-int screen_wait(void const *values, size_t size)
+/* Functions that wait can be called from inside each other. Stop before the
+   stack is full, as that would crash the calculator. */
+void stack_check(void)
 {
-    screen_open(values, size);
-    return !testing && ui_wait(ui_top()->id);
+    if(port_stack() > 8192)
+        mp_raise_msg(&mp_type_RuntimeError,
+            MP_ERROR_TEXT("too many windows inside each other"));
 }
 
-int window_wait(void const *values, size_t size)
+int screen_wait(void const *values, size_t size)
 {
+    stack_check();
     screen_open(values, size);
-    ui_top()->window = 1;
+    ui_top()->waited = 1;
     return !testing && ui_wait(ui_top()->id);
 }
 
@@ -444,14 +451,6 @@ static mp_obj_t selected(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(selected_obj, selected);
 
-/* run(): show the screens and wait for keys, until all of them are closed */
-static mp_obj_t run(void)
-{
-    ui_run();
-    return mp_const_none;
-}
-static MP_DEFINE_CONST_FUN_OBJ_0(run_obj, run);
-
 /*** For the tests ***/
 
 /* _checksum() -> int: number that depends on every pixel that was drawn */
@@ -499,6 +498,13 @@ static mp_obj_t test(mp_obj_t on)
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(test_obj, test);
 
+/* _stack() -> int: bytes of the stack in use */
+static mp_obj_t stack(void)
+{
+    return mp_obj_new_int(port_stack());
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(stack_obj, stack);
+
 /* _blocks() -> int: blocks of memory that weren't freed */
 static mp_obj_t blocks(void)
 {
@@ -534,11 +540,11 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw,
     mp_store_global(MP_QSTR_selected, MP_OBJ_FROM_PTR(&selected_obj));
     mp_store_global(MP_QSTR_timer, MP_OBJ_FROM_PTR(&timer_obj));
     mp_store_global(MP_QSTR_back, MP_OBJ_FROM_PTR(&back_obj));
-    mp_store_global(MP_QSTR_run, MP_OBJ_FROM_PTR(&run_obj));
     mp_store_global(MP_QSTR_show, MP_OBJ_FROM_PTR(&show_obj));
     mp_store_global(MP_QSTR_getkey, MP_OBJ_FROM_PTR(&getkey_obj));
     mp_store_global(MP_QSTR__checksum, MP_OBJ_FROM_PTR(&checksum_obj));
     mp_store_global(MP_QSTR__draw, MP_OBJ_FROM_PTR(&draw_obj));
+    mp_store_global(MP_QSTR__stack, MP_OBJ_FROM_PTR(&stack_obj));
     mp_store_global(MP_QSTR__test, MP_OBJ_FROM_PTR(&test_obj));
     mp_store_global(MP_QSTR__press, MP_OBJ_FROM_PTR(&press_obj));
     mp_store_global(MP_QSTR__blocks, MP_OBJ_FROM_PTR(&blocks_obj));

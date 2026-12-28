@@ -2,13 +2,15 @@
 
 /* Python doesn't look for its memory here, but it's also in port_calloc()'s
    list */
-static ui_screen_t *screens[UI_SCREENS];
+static ui_screen_t *screens[UI_SCREENS + UI_WINDOWS];
 static int count;
 static unsigned int last_id;
+/* Ids of the screens whose functions are running, or 0 */
+static unsigned int drawing, timing;
 
-int ui_full(void)
+int ui_full(int window)
 {
-    return count >= UI_SCREENS;
+    return count >= UI_SCREENS + (window ? UI_WINDOWS : 0);
 }
 
 void ui_open(ui_screen_t *s)
@@ -71,7 +73,10 @@ int ui_draw(void)
     draw_rect(0, 0, SCREEN_W - 1, SCREEN_H - 1, WHITE);
     for(; i < count; i++)
     {
+        unsigned int before = drawing;
+        drawing = screens[i]->id;
         screens[i]->draw(screens[i]);
+        drawing = before;
         if(!on_top(id)) return 0;
     }
     return 1;
@@ -122,7 +127,10 @@ int ui_wait(unsigned int id)
             /* The wait can end a bit early */
             if(remaining(s)) { redraw = 0; continue; }
             s->last = port_ms();
+            unsigned int before = timing;
+            timing = s->id;
             s->timer(s);
+            timing = before;
         }
         else if(key != PORT_REDRAW) redraw = ui_key(key);
     }
@@ -132,6 +140,16 @@ int ui_wait(unsigned int id)
 void ui_run(void)
 {
     ui_wait(0);
+}
+
+int ui_failed(void)
+{
+    while(count && screens[count - 1]->waited) ui_back();
+    if(count && screens[count - 1]->id == timing)
+        ui_timer(screens[count - 1], 0);
+    if(count && screens[count - 1]->id == drawing) ui_back();
+    drawing = timing = 0;
+    return count;
 }
 
 int ui_icon_key(int selected, int count, int key, int *open)

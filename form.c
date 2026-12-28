@@ -479,6 +479,7 @@ static mp_obj_t ask(size_t n_args, mp_obj_t const *args)
     s.form.py.base.key = ask_key;
     s.form.py.base.timer = screen_timer;
     s.form.py.base.typing = 1;
+    s.form.py.base.window = 1;
     s.form.changed = mp_const_none;
     s.text = args[0];
     s.result = mp_const_none;
@@ -504,7 +505,7 @@ static mp_obj_t ask(size_t n_args, mp_obj_t const *args)
     s.form.editing = 1;
 
     mp_obj_t result = mp_const_none;
-    if(window_wait(&s, sizeof s)) {
+    if(screen_wait(&s, sizeof s)) {
         result = ((ask_t *)ui_top())->result;
         ui_back();
     }

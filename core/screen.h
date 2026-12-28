@@ -3,6 +3,8 @@
 #include "core/ui.h"
 
 #define UI_SCREENS 8
+/* Windows can still appear over 8 screens */
+#define UI_WINDOWS 4
 
 typedef struct ui_screen
 {
@@ -20,6 +22,8 @@ typedef struct ui_screen
     int window;
     /* A window sets this to 1 to be closed after a key */
     int done;
+    /* 1 if a function is waiting for the answer */
+    int waited;
     /* Different for every screen, and never 0. Set by ui_open(). */
     unsigned int id;
 } ui_screen_t;
@@ -30,8 +34,8 @@ typedef struct ui_screen
 /* Add a screen on top. [s] comes from port_calloc() and is freed when the
    screen is closed. Check ui_full() first. */
 void ui_open(ui_screen_t *s);
-/* 1 if there are already UI_SCREENS */
-int ui_full(void);
+/* 1 if there isn't space for one more screen or window */
+int ui_full(int window);
 /* Close the screen on top, if there's one */
 void ui_back(void);
 /* The screen on top, or NULL */
@@ -54,6 +58,11 @@ void ui_run(void);
    a screen's functions. Returns 1 if the window is done; read its result and
    then close it. */
 int ui_wait(unsigned int id);
+/* Call this after an exception left ui_wait(). It closes the windows, as nobody
+   waits for their answers any more. If the exception came from draw() or
+   timer(), it also closes the screen or stops the timer, as it would happen
+   again. Returns how many screens are left. */
+int ui_failed(void);
 
 /* Icon that is selected in a menu of [count] after pressing a key. Sets *open
    to 1 if the key opens it. Returns -1 if the key does nothing. */

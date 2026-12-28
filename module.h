@@ -36,11 +36,11 @@ int fkeys_key(mp_obj_t fkeys, int key);
 /* The function of ui_screen_t that calls the one of py_screen_t */
 void screen_timer(ui_screen_t *base);
 
-/* Open a window and wait until it's answered. Returns 1 if it was; read its
-   result from ui_top() and then close it. */
-int window_wait(void const *values, size_t size);
-/* The same for a whole screen */
+/* Open a screen or window and wait until it's answered. Returns 1 if it was;
+   read its result from ui_top() and then close it. */
 int screen_wait(void const *values, size_t size);
+/* Raise an exception if the stack is getting full. Call it before ui_run(). */
+void stack_check(void);
 
 /* A list, in dialog.c */
 typedef struct {

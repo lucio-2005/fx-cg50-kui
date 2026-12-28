@@ -18,6 +18,12 @@ static mp_obj_t call(char const *name, size_t n_args, mp_obj_t const *args)
     return mp_call_function_n_kw(fun, n_args, 0, args);
 }
 
+/* It has much more than the calculator */
+int port_stack(void)
+{
+    return 0;
+}
+
 void port_init(void)
 {
     port_screen = screen;

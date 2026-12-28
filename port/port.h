@@ -12,6 +12,10 @@
 /* Call this when the module is imported */
 void port_init(void);
 
+/* How much of the stack is used, in bytes, compared to port_init(). There are
+   about 16 kB, and nothing stops a program that uses more. */
+int port_stack(void);
+
 /* The picture being drawn, SCREEN_W * SCREEN_H pixels in RGB565. It moves after
    port_show(), so always go through this variable. */
 extern uint16_t *port_screen;

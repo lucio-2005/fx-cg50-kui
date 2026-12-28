@@ -170,11 +170,12 @@ static int dialog(mp_obj_t text, int question)
     int yes = 0;
     memset(&s, 0, sizeof s);
     s.py.base.draw = dialog_draw;
+    s.py.base.window = 1;
     s.py.base.key = dialog_key;
     s.py.base.timer = screen_timer;
     s.text = is_type(text, type_str) ? text : call1(type_str, text);
     s.question = question;
-    if(window_wait(&s, sizeof s)) {
+    if(screen_wait(&s, sizeof s)) {
         yes = ((dialog_t *)ui_top())->yes;
         ui_back();
     }
@@ -232,12 +233,60 @@ static mp_obj_t progress(size_t n_args, mp_obj_t const *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(progress_obj, 1, 2, progress);
 
+/*** Running ***/
+
+/* loop(): show the screens and wait for keys, until all of them are closed */
+static mp_obj_t loop(void)
+{
+    stack_check();
+    ui_run();
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(loop_obj, loop);
+
+/* failed() -> int: clean up after an exception, and return how many screens are
+   left */
+static mp_obj_t failed(void)
+{
+    return mp_obj_new_int(ui_failed());
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(failed_obj, failed);
+
 void dialog_init(void)
 {
     static char const code[] =
+        "import io,sys\n"
         "class Cancel(Exception):pass\n"
-        "def f():raise Cancel\n";
-    mp_obj_t dict = mp_obj_new_dict(2);
+        "def f():raise Cancel\n"
+        /* The error and the last line of the app where it was. The code in kui
+           is in "<string>". */
+        "def error(e):\n"
+        " t=type(e).__name__\n"
+        " if str(e):t+=': '+str(e)\n"
+        " s=io.StringIO()\n"
+        " sys.print_exception(e,s)\n"
+        " w=''\n"
+        " for l in s.getvalue().split('\\n'):\n"
+        "  l=l.split('\"')\n"
+        "  if l[0]=='  File ' and l[1][0]!='<':"
+            "w='\\n'+l[1].split('/')[-1]+l[2].split(', in ')[0]\n"
+        " return t[:110]+w\n"
+        /* AC/ON isn't an Exception, so it always stops the program */
+        "def run():\n"
+        " while 1:\n"
+        "  try:return loop()\n"
+        "  except Cancel:\n"
+        "   if not failed():return\n"
+        "  except Exception as e:\n"
+        "   if not failed():raise\n"
+        "   message(error(e))\n";
+    mp_obj_t dict = mp_obj_new_dict(12);
+    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_loop),
+        MP_OBJ_FROM_PTR(&loop_obj));
+    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_failed),
+        MP_OBJ_FROM_PTR(&failed_obj));
+    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_message),
+        MP_OBJ_FROM_PTR(&message_obj));
     mp_obj_t args[2] = { mp_obj_new_str(code, sizeof code - 1), dict };
     mp_call_function_n_kw(mp_load_global(MP_QSTR_exec), 2, 0, args);
     cancel = mp_obj_subscr(dict, mp_obj_new_str("f", 1), MP_OBJ_SENTINEL);
@@ -245,6 +294,10 @@ void dialog_init(void)
     mp_store_global(MP_QSTR__cancel, cancel);
     mp_store_global(MP_QSTR_Cancel, mp_obj_subscr(dict,
         MP_OBJ_NEW_QSTR(MP_QSTR_Cancel), MP_OBJ_SENTINEL));
+    /* run(): show the screens and wait for keys, until all of them are closed.
+       Errors appear in a message. */
+    mp_store_global(MP_QSTR_run, mp_obj_subscr(dict,
+        MP_OBJ_NEW_QSTR(MP_QSTR_run), MP_OBJ_SENTINEL));
     mp_store_global(MP_QSTR_pick, MP_OBJ_FROM_PTR(&pick_obj));
     mp_store_global(MP_QSTR_message, MP_OBJ_FROM_PTR(&message_obj));
     mp_store_global(MP_QSTR_confirm, MP_OBJ_FROM_PTR(&confirm_obj));
