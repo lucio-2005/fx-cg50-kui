@@ -55,12 +55,14 @@ def deeper():
   kui.run()
 deeper()
 
-# A file: write, find, read and delete it
+# A file: write, find, read and delete it. A computer may not allow it in "/".
+import sys
+FOLDER = "./" if sys.platform == "linux" else "/"
 VALUE = {"a": [1, -2.5, None, True], (1, 2): "caff\u00e8\n'\"", 3: ()}
-kui.save("/kuitest.txt", VALUE)
-files = "kuitest.txt" in kui.files("/", ".TXT") and kui.load("/kuitest.txt") == VALUE
-kui.delete("/kuitest.txt")
-files = files and "kuitest.txt" not in kui.files("/") and kui.load("/kuitest.txt", 5) == 5
+kui.save(FOLDER + "kuitest.txt", VALUE)
+files = "kuitest.txt" in kui.files(FOLDER, ".TXT") and kui.load(FOLDER + "kuitest.txt") == VALUE
+kui.delete(FOLDER + "kuitest.txt")
+files = files and "kuitest.txt" not in kui.files(FOLDER) and kui.load(FOLDER + "kuitest.txt", 5) == 5
 
 # Memory, after drawing everything many times
 # A leak would lose some every time
