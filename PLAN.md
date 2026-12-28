@@ -150,16 +150,17 @@ key presses cause no crash on the computer.
 
 Target: about 20 kB.
 
-- [ ] **2a. Basics:** axes, grid, automatic scale, SI prefixes on axes, line,
-      scatter, bar (written, not yet tested on the calculator)
-- [ ] **2b. Interaction:** cursor with values, zoom, pan, up to 8 curves,
-      signal picker (written, not yet tested on the calculator)
+- [x] **2a. Basics:** axes, grid, automatic scale, SI prefixes on axes, line,
+      scatter, bar
+- [x] **2b. Interaction:** cursor with values, zoom, pan, up to 8 curves,
+      signal picker
 - [ ] **2c. Engineering:** logarithmic axes and second vertical axis (written,
       not yet tested on the calculator), Bode, polar
 - [ ] **2d. Smith chart:** impedance and admittance grids, points and curves,
       SWR circle, readout of Z, reflection coefficient and SWR
-- [ ] Measure the speed on the calculator with GCC's decimals, and link
-      `fastfp.c` if it's needed
+- [ ] Speed: with GCC's decimals, 2 curves of 1000 points took 138 ms, and
+      moving the cursor 27 ms. Measure again without the divisions, and link
+      `fastfp.c` if it's still needed
 - [x] Reads Python's `array('d')` directly, without copying it
 - [x] Moving the cursor doesn't calculate the curves again
 
