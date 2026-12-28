@@ -119,13 +119,14 @@ Target: about 60 kB for `kui.mpy`, with fonts and formulas.
 - [x] Same keys everywhere: arrows move, EXE confirms, EXIT goes back, F1 to F6
       follow their labels, holding an arrow repeats
 
-**1b. Fields** (written and tested on a computer, not yet on the calculator)
-- [ ] Text, whole number, decimal, choice, on/off, button
-- [ ] Text cursor, SHIFT and ALPHA with lock, delete, symbols, message for
+**1b. Fields**
+- [x] Text, whole number, decimal, choice, on/off, button
+- [x] Text cursor, SHIFT and ALPHA with lock, delete, symbols, message for
       invalid input
-- [ ] New field types need two functions, `format` and `parse`, in Python
+- [x] New field types need two functions, `format` and `parse`, in Python
 
-**1c. Lists and dialogs**
+**1c. Lists and dialogs** (written and tested on a computer, not yet on the
+calculator)
 - [ ] Scrolling list of any length; items come from a list or a function
 - [ ] Message, yes/no, one-line question
 - [ ] Progress with cancel, usable directly as the progress function of

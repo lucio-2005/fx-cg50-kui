@@ -6,7 +6,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). It looks lik
 |:-:|:-:|
 | ![Menu with three coloured icons](.github/menu.png) | ![List with a selected row and a formula below it](.github/list.png) |
 
-**This is an early version.** It has menus, screens, forms and formulas, but dialogs, graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
+**This is an early version.** It has menus, lists, forms, windows and formulas, but files, graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
@@ -72,6 +72,38 @@ kui.form("RECIPE", (
 
 EXE confirms and EXIT cancels. In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`examples/form.py`](examples/form.py).
 
+### Lists
+
+`kui.pick(title, items, chosen=None, fkeys=())` opens a list, and `chosen(i)` is called when a row is chosen with EXE. Left and right move by a page.
+
+For long lists, `items` can be a tuple `(number, function)`. `function(i)` returns the text of a row, and is only called for the rows on the screen:
+
+```python
+kui.pick("SQUARES", (100000, lambda i: str(i * i)))
+```
+
+`kui.selected()` returns the selected row, which is useful in the F-keys' functions. It also works for menus and forms.
+
+### Windows
+
+These appear over the screen and wait for an answer. They also work without `kui.run()`.
+
+| Function | What it does |
+|-|-|
+| `kui.message(text)` | Shows a message, until EXIT or EXE |
+| `kui.confirm(text)` | Asks a question. Returns `True` for F1, or `False` for F6 and EXIT |
+| `kui.ask(text, type=str, value=None)` | Asks for a text or number, starting with `value`. It has the same types as forms, except `bool` and lists. Returns `None` for EXIT |
+| `kui.progress(percent, text="")` | Shows a bar from 0 to 100, or only the text for -1. It returns immediately, so call it often. If EXIT was pressed, it raises `kui.Cancel` |
+
+Texts can have up to 5 lines of 32 letters. They're split at spaces and at `\n`.
+
+`progress` works directly with [SPICE](https://github.com/lucio-2005/fx-cg50-spice), as in [`examples/kuispice.py`](examples/kuispice.py):
+
+```python
+try: tr, = spice.run(netlist, kui.progress)
+except kui.Cancel: print("Cancelled")
+```
+
 ### Drawing
 
 | Function | What it does |
@@ -119,7 +151,7 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 
 | File | |
 |-|-|
-| [`module.c`](module.c), [`form.c`](form.c) | The functions for Python |
+| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c) | The functions for Python |
 | [`core`](core) | The interface: theme, fonts and drawing |
 | [`tex`](tex) | Formulas |
 | [`port`](port) | Connection to the calculator, or to a computer for tests |
