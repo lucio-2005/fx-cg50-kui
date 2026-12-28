@@ -1,4 +1,5 @@
-/* plot(): a screen with a graph. The graph itself is in the folder plot. */
+/* plot(), smith() and polar(): screens with graphs. The graphs themselves are in
+   the folder plot. */
 #include "module.h"
 #include <string.h>
 #include "plot/plot.h"
@@ -9,6 +10,12 @@
 
 /* From the Python code below */
 static mp_obj_t sample, show_curves, show_window;
+
+enum { NORMAL, SMITH, POLAR };
+
+static uint16_t const colors[PLOT_CURVES] = { RGB(2, 8, 28), RGB(28, 4, 4),
+    RGB(0, 17, 6), RGB(26, 14, 0), RGB(20, 2, 24), RGB(0, 19, 23),
+    RGB(12, 8, 4), RGB(12, 12, 12) };
 
 typedef struct {
     py_screen_t py;                     /* selected: the curve with the cursor */
@@ -31,6 +38,15 @@ typedef struct {
     /* For moving faster while a key is held */
     int last_key, repeat;
     uint32_t last_time;
+
+    /* For the Smith chart and polar graphs. Their curves go from -1 to 1. */
+    int kind;
+    mp_obj_t info;                      /* gives the text on the right */
+    double center_x, center_y, zoom;
+    curve_t grid[2];                    /* impedance and admittance, or polar */
+    int grids;                          /* which ones: bits 0 and 1 */
+    int circle;                         /* circle through the cursor */
+    num_ticks_t rings;
 } graph_t;
 
 void *plot_memory(void *old, int size)
@@ -95,6 +111,12 @@ static void find_cursor(graph_t *s)
 {
     curve_t *c = &s->curve[s->py.selected];
     double best = 1e300;
+    if(s->kind != NORMAL) {
+        /* Curves of a chart are compared point by point */
+        if(s->index >= c->n)
+            s->index = c->n ? c->n - 1 : 0;
+        return;
+    }
     s->index = 0;
     for(int i = 0; i < c->n; i++) {
         double d = num_abs(plot_x(&s->plot, c, i) - s->cursor);
@@ -147,6 +169,11 @@ static void fit(graph_t *s)
     }
 }
 
+static void no_memory(void)
+{
+    mp_raise_msg((mp_obj_type_t *)mp_load_global(MP_QSTR_MemoryError), NULL);
+}
+
 /* Calculate what's on the screen. Returns 0 if the app's function closed it. */
 static int update(graph_t *s)
 {
@@ -182,8 +209,7 @@ static int update(graph_t *s)
     memory_failed();
     for(int i = 0; i < s->count; i++) {
         if(!s->hidden[i] && !plot_calculate(&s->plot, &s->curve[i]))
-            mp_raise_msg((mp_obj_type_t *)mp_load_global(MP_QSTR_MemoryError),
-                NULL);
+            no_memory();
     }
     if(functions)
         find_cursor(s);
@@ -317,9 +343,10 @@ static void set_x(graph_t *s, double lo, double hi)
     s->changed = 1;
 }
 
-static void move_cursor(graph_t *s, int direction, int step)
+/* Go to the next point that's at least [step] pixels away. Returns 0 if there
+   are no more. */
+static int next_point(graph_t *s, int direction, int step)
 {
-    axis_t *a = &s->plot.axis[AXIS_X];
     curve_t *c = &s->curve[s->py.selected];
     int x0 = 0, y0 = 0, x, y, found = s->index;
     int start = plot_pixel(&s->plot, c, s->index, &x0, &y0);
@@ -329,18 +356,26 @@ static void move_cursor(graph_t *s, int direction, int step)
             continue;
         found = i;
         int dx = x > x0 ? x - x0 : x0 - x, dy = y > y0 ? y - y0 : y0 - y;
-        if(!start || dx >= step || dy >= 8 * step)
+        if(!start || dx >= step || dy >= (s->kind == NORMAL ? 8 * step : step))
             break;
     }
+    if(found == s->index)
+        return 0;
+    s->index = found;
+    return 1;
+}
+
+static void move_cursor(graph_t *s, int direction, int step)
+{
+    axis_t *a = &s->plot.axis[AXIS_X];
     double span = a->hi - a->lo;
-    if(found == s->index) {
+    if(!next_point(s, direction, step)) {
         /* A function goes on after the border */
         if(!s->limited)
             set_x(s, a->lo + direction * span / 4, a->hi + direction * span / 4);
         return;
     }
-    s->index = found;
-    s->cursor = plot_x(&s->plot, c, found);
+    s->cursor = plot_x(&s->plot, &s->curve[s->py.selected], s->index);
     if(s->cursor < a->lo || s->cursor > a->hi)
         set_x(s, s->cursor - span * (direction > 0 ? 0.75 : 0.25),
             s->cursor + span * (direction > 0 ? 0.25 : 0.75));
@@ -363,6 +398,17 @@ static void call_id(mp_obj_t function, unsigned int id)
     call1(function, mp_obj_new_int(id));
 }
 
+/* Pixels to move the cursor. It gets faster while a key is held. */
+static int get_step(graph_t *s, int key)
+{
+    uint32_t now = port_ms();
+    s->repeat = key == s->last_key && now - s->last_time < 250 ?
+        s->repeat + 1 : 0;
+    s->last_key = key;
+    s->last_time = now;
+    return s->repeat < 8 ? 1 : s->repeat < 20 ? 3 : 8;
+}
+
 static int graph_key(ui_screen_t *base, int key)
 {
     graph_t *s = (graph_t *)base;
@@ -373,16 +419,11 @@ static int graph_key(ui_screen_t *base, int key)
     if(!update(s))
         return 1;
 
-    uint32_t now = port_ms();
-    s->repeat = key == s->last_key && now - s->last_time < 250 ?
-        s->repeat + 1 : 0;
-    s->last_key = key;
-    s->last_time = now;
-
+    int step = get_step(s, key);
     if(key == PORT_KEY_LEFT || key == PORT_KEY_RIGHT) {
         int direction = key == PORT_KEY_LEFT ? -1 : 1;
         if(s->trace)
-            move_cursor(s, direction, s->repeat < 8 ? 1 : s->repeat < 20 ? 3 : 8);
+            move_cursor(s, direction, step);
         else
             set_x(s, a->lo + direction * span / 8, a->hi + direction * span / 8);
     }
@@ -426,12 +467,293 @@ static int graph_key(ui_screen_t *base, int key)
     return 1;
 }
 
+/*** Smith chart and polar graph ***/
+
+static void update_chart(graph_t *s)
+{
+    read_all(s);
+    if(!s->changed)
+        return;
+    plot_layout_chart(&s->plot, s->center_x, s->center_y, s->zoom);
+    memory_failed();
+    for(int i = 0; i < 2; i++) {
+        curve_t *g = &s->grid[i];
+        if(!(s->grids >> i & 1))
+            continue;
+        if(!g->n && !(s->kind == SMITH ? plot_smith(g, i ? -1 : 1) :
+            plot_polar(g, s->rings.last)))
+            no_memory();
+        if(!plot_calculate(&s->plot, g))
+            no_memory();
+    }
+    for(int i = 0; i < s->count; i++)
+        if(!s->hidden[i] && !plot_calculate(&s->plot, &s->curve[i]))
+            no_memory();
+    s->changed = 0;
+}
+
+static void draw_labels(graph_t *s)
+{
+    plot_t *p = &s->plot;
+    char text[NUM_TEXT];
+    if(s->kind == POLAR) {
+        for(int i = 1; i <= s->rings.last; i++) {
+            /* At 75 degrees, between the lines */
+            double r = (double)i / s->rings.last;
+            num_tick_text(text, &s->rings, i, "");
+            plot_draw_label(p, r * 0.258819, r * 0.965926, text);
+        }
+        plot_draw_label(p, 1.09, 0, "0");
+        plot_draw_label(p, 0, 1.09, "90");
+        plot_draw_label(p, -1.12, 0, "180");
+        plot_draw_label(p, 0, -1.09, "270");
+        return;
+    }
+    /* With both grids, these are for the impedance */
+    double sign = s->grids == 2 ? -1 : 1;
+    plot_draw_label(p, sign * -1 / 3.0, -0.09, "0.5");
+    plot_draw_label(p, 0, -0.09, "1");
+    plot_draw_label(p, sign / 3.0, -0.09, "2");
+    plot_draw_label(p, sign * -0.72, sign * 0.88, "j0.5");
+    plot_draw_label(p, sign * -0.72, sign * -0.88, "-j0.5");
+    plot_draw_label(p, 0, sign * 1.09, "j1");
+    plot_draw_label(p, 0, sign * -1.09, "-j1");
+    plot_draw_label(p, sign * 0.68, sign * 0.88, "j2");
+    plot_draw_label(p, sign * 0.68, sign * -0.88, "-j2");
+}
+
+static void draw_row(graph_t *s, int y, int curve, char const *text)
+{
+    char part[21];
+    int x = s->plot.x + s->plot.w + 10 - UI_X;
+    append(part, 0, sizeof part, text);
+    if(curve >= 0)
+        ui_box(x, y + 2, x + 10, y + 12, s->curve[curve].color);
+    ui_text(UI_MEDIUM, curve >= 0 ? x + 16 : x, y, 0, BLACK, part);
+}
+
+static void chart_draw(ui_screen_t *base)
+{
+    graph_t *s = (graph_t *)base;
+    unsigned int id = base->id;
+    plot_t *p = &s->plot;
+    curve_t *c = &s->curve[s->py.selected];
+    char const *labels[6] = { 0 };
+    mp_obj_t *rows = NULL;
+    size_t n = 0;
+
+    update_chart(s);
+    int cursor = s->trace && !s->hidden[s->py.selected] && s->index < c->n;
+    if(cursor) {
+        mp_obj_t args[2] = { mp_obj_new_int(s->py.selected),
+            mp_obj_new_int(s->index) };
+        mp_obj_t list = mp_call_function_n_kw(s->info, 2, 0, args);
+        if(!ui_exists(id))
+            return;
+        /* Not in the screen, so Python finds it on the stack */
+        mp_obj_get_array(list, &n, &rows);
+    }
+
+    port_draw();
+    ui_title(mp_obj_str_get_str(s->title));
+    for(int i = 1; i >= 0; i--) {
+        s->grid[i].color = i ? RGB(19, 27, 31) : RGB(24, 24, 24);
+        if(s->grids >> i & 1)
+            plot_draw_curve(p, &s->grid[i]);
+    }
+    plot_draw_circle(p, 1, BLACK);
+    draw_labels(s);
+    if(cursor && s->circle) {
+        double x = plot_x(p, c, s->index), y = plot_y(p, c, s->index);
+        if(num_abs(x) < 10 && num_abs(y) < 10)
+            plot_draw_circle(p, num_sqrt(x * x + y * y), RGB(31, 18, 0));
+    }
+    for(int i = 0; i < s->count; i++)
+        if(!s->hidden[i] && i != s->py.selected)
+            plot_draw_curve(p, &s->curve[i]);
+    if(!s->hidden[s->py.selected])
+        plot_draw_curve(p, c);
+    /* A curve of only one point has to be easy to see */
+    for(int i = 0; i < s->count; i++)
+        if(!s->hidden[i] && s->curve[i].n == 1)
+            plot_draw_point(p, &s->curve[i], 0);
+
+    int y = 26;
+    if(cursor) {
+        plot_draw_point(p, c, s->index);
+        draw_row(s, y, s->py.selected, curve_name(s, s->py.selected));
+        for(size_t i = 0; i < n && i < 8; i++)
+            draw_row(s, y += 18, -1, mp_obj_str_get_str(rows[i]));
+    }
+    else for(int i = 0; i < s->count; i++) {
+        if(s->hidden[i])
+            continue;
+        draw_row(s, y, i, curve_name(s, i));
+        y += 18;
+    }
+
+    labels[0] = s->trace ? "MOVE" : "TRACE";
+    labels[1] = "ALL";
+    if(s->kind == SMITH) {
+        labels[2] = "Z/Y";
+        labels[3] = "SWR";
+    }
+    if(s->count > 1)
+        labels[s->kind == SMITH ? 4 : 2] = ">CURVES";
+    ui_fkeys(labels);
+}
+
+static void set_view(graph_t *s, double x, double y, double zoom)
+{
+    if(zoom > 16) zoom = 16;
+    if(zoom <= 1) {
+        zoom = 1;
+        x = y = 0;
+    }
+    s->center_x = x > 1 ? 1 : x < -1 ? -1 : x;
+    s->center_y = y > 1 ? 1 : y < -1 ? -1 : y;
+    s->zoom = zoom;
+    s->changed = 1;
+}
+
+static int chart_key(ui_screen_t *base, int key)
+{
+    graph_t *s = (graph_t *)base;
+    curve_t *c = &s->curve[s->py.selected];
+    int curves = s->kind == SMITH ? PORT_KEY_F5 : PORT_KEY_F3;
+
+    update_chart(s);
+    int step = get_step(s, key), x, y;
+
+    if(key == PORT_KEY_LEFT || key == PORT_KEY_RIGHT || key == PORT_KEY_UP
+        || key == PORT_KEY_DOWN) {
+        int dx = key == PORT_KEY_LEFT ? -1 : key == PORT_KEY_RIGHT;
+        int dy = key == PORT_KEY_DOWN ? -1 : key == PORT_KEY_UP;
+        if(!s->trace) {
+            if(s->zoom > 1)
+                set_view(s, s->center_x + dx * 0.25 / s->zoom,
+                    s->center_y + dy * 0.25 / s->zoom, s->zoom);
+            return 1;
+        }
+        if(dy)
+            next_curve(s, -dy);
+        else
+            next_point(s, dx, step);
+        /* Follow the cursor */
+        c = &s->curve[s->py.selected];
+        plot_t *p = &s->plot;
+        if(s->zoom > 1 && plot_pixel(p, c, s->index, &x, &y) && (x < p->x
+            || y < p->y || x >= p->x + p->w || y >= p->y + p->h))
+            set_view(s, plot_x(p, c, s->index), plot_y(p, c, s->index), s->zoom);
+    }
+    else if(key == PORT_KEY_ADD || key == PORT_KEY_SUB) {
+        double zoom = key == PORT_KEY_ADD ? s->zoom * 2 : s->zoom * 0.5;
+        if(s->trace && plot_pixel(&s->plot, c, s->index, &x, &y))
+            set_view(s, plot_x(&s->plot, c, s->index),
+                plot_y(&s->plot, c, s->index), zoom);
+        else
+            set_view(s, s->center_x, s->center_y, zoom);
+    }
+    else if(key == PORT_KEY_F1)
+        s->trace = !s->trace;
+    else if(key == PORT_KEY_F2)
+        set_view(s, 0, 0, 1);
+    else if(key == PORT_KEY_F3 && s->kind == SMITH) {
+        /* Impedance, admittance, both */
+        s->grids = s->grids % 3 + 1;
+        s->changed = 1;
+    }
+    else if(key == PORT_KEY_F4 && s->kind == SMITH)
+        s->circle = !s->circle;
+    else if(key == curves && s->count > 1)
+        call_id(show_curves, base->id);
+    else
+        return 0;
+    return 1;
+}
+
+/* chart(title, curves, kind, limit, info): open the screen. x and y of the curves
+   are from -1 to 1. limit is the value at the border of a polar graph, and
+   info(curve, point) returns a list of texts. */
+static mp_obj_t chart(size_t n_args, mp_obj_t const *args)
+{
+    graph_t s;
+    size_t n;
+    mp_obj_t *items, *values;
+    (void)n_args;
+
+    memset(&s, 0, sizeof s);
+    s.title = args[0];
+    s.curves = args[1];
+    s.kind = get_int(args[2]);
+    s.info = args[4];
+    s.name = s.unit = MP_OBJ_NEW_QSTR(MP_QSTR_);
+    mp_obj_str_get_str(s.title);
+    mp_obj_get_array(s.curves, &n, &items);
+    s.count = n;
+    for(int i = 0; i < s.count; i++) {
+        mp_obj_get_array(items[i], &n, &values);
+        mp_obj_str_get_str(values[0]);
+        read_curve(&s, i);
+        s.curve[i].axis = AXIS_LEFT;
+        s.curve[i].style = get_int(values[5]);
+        s.curve[i].color = colors[i];
+    }
+    num_ticks(&s.rings, 0, mp_obj_get_float_to_d(args[3]), 4);
+    s.py.base.draw = chart_draw;
+    s.py.base.key = chart_key;
+    s.py.base.timer = screen_timer;
+    s.zoom = s.grids = s.trace = s.changed = 1;
+    screen_open(&s, sizeof s);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(chart_obj, 5, 5, chart);
+
+/* _info(curve, point) -> list: for the tests, the texts of the chart on top */
+static mp_obj_t info(mp_obj_t curve, mp_obj_t point)
+{
+    graph_t *s = (graph_t *)ui_top();
+    mp_obj_t args[2] = { curve, point };
+    if(!s || s->py.base.draw != chart_draw)
+        return mp_const_none;
+    return mp_call_function_n_kw(s->info, 2, 0, args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(info_obj, info);
+
+/* limit(value) -> float: round value for the border of a polar graph */
+static mp_obj_t limit(mp_obj_t value)
+{
+    num_ticks_t t;
+    double v = mp_obj_get_float_to_d(value);
+    if(!(v > 1e-200 && v < 1e200))
+        v = 1;
+    num_ticks(&t, 0, v, 4);
+    /* One more, unless the value is on the last line */
+    int n = t.last * t.size < v * (1 - 1e-5) ? t.last + 1 : t.last;
+    return mp_obj_new_float_from_d(n * t.size);
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(limit_obj, limit);
+
+/* si(value, digits=4, unit="") -> str: text such as "3.142kV" */
+static mp_obj_t si(size_t n_args, mp_obj_t const *args)
+{
+    char text[NUM_TEXT];
+    double v = mp_obj_get_float_to_d(args[0]);
+    int digits = n_args > 1 ? get_int(args[1]) : 4;
+    char const *unit = n_args > 2 ? mp_obj_str_get_str(args[2]) : "";
+    if(digits < 1 || digits > 8)
+        mp_raise_ValueError(MP_ERROR_TEXT("digits must be from 1 to 8"));
+    num_format(text, v, digits, unit);
+    return mp_obj_new_str(text, strlen(text));
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(si_obj, 1, 3, si);
+
 /*** For the Python code ***/
 
 static graph_t *get_graph(mp_obj_t id)
 {
     ui_screen_t *s = ui_find(mp_obj_get_int(id));
-    if(!s || s->draw != graph_draw)
+    if(!s || (s->draw != graph_draw && s->draw != chart_draw))
         mp_raise_ValueError(MP_ERROR_TEXT("the graph is closed"));
     return (graph_t *)s;
 }
@@ -528,9 +850,6 @@ static MP_DEFINE_CONST_FUN_OBJ_1(is_num_obj, is_num);
    None or the ends of the axis. */
 static mp_obj_t graph(size_t n_args, mp_obj_t const *args)
 {
-    static uint16_t const colors[PLOT_CURVES] = { RGB(2, 8, 28), RGB(28, 4, 4),
-        RGB(0, 17, 6), RGB(26, 14, 0), RGB(20, 2, 24), RGB(0, 19, 23),
-        RGB(12, 8, 4), RGB(12, 12, 12) };
     graph_t s;
     size_t n;
     mp_obj_t *items, *values;
@@ -654,10 +973,17 @@ static mp_obj_t graph(size_t n_args, mp_obj_t const *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(graph_obj, 7, 7, graph);
 
-void graph_init(void)
+/* The module's own variables. The Python code is only compiled when the first
+   graph opens, as that takes a while. */
+static mp_obj_t module, exec, code_dict;
+
+static void start_code(void)
 {
+    if(code_dict)
+        return;
     static char const code[] =
         "from array import array\n"
+        "import math\n"
         "N=(int,float,complex)\n"
         "nan=float('nan')\n"
         /* Arrays of floats are used directly. For complex numbers it's the
@@ -712,8 +1038,83 @@ void graph_init(void)
         " d=dict(enumerate(r))\n"
         " form('V-WINDOW',[(v,i,float) for i,v in "
             "enumerate(('X min','X max','Y min','Y max'))],d,"
-            "lambda i:window(g,[w[k] if d[k]==r[k] else d[k] for k in range(4)]))\n";
-    mp_obj_t dict = mp_obj_new_dict(20);
+            "lambda i:window(g,[w[k] if d[k]==r[k] else d[k] for k in range(4)]))\n"
+        /* Smith chart and polar graph. Open one with the points of each curve as
+           complex numbers. */
+        "def points(title,curves,p,kind,m,info):\n"
+        " a=[]\n"
+        " for c,q in zip(curves,p):\n"
+        "  s=c[2] if len(c)>2 else 'points' if len(q)==1 else 'line'\n"
+        "  a.append((c[0],array('d',[v.real/m for v in q]),"
+            "array('d',[v.imag/m for v in q]),'',None,('line','points').index(s)))\n"
+        " if not 0<len(a)<9:raise ValueError('need 1 to 8 curves')\n"
+        " chart(title,a,kind,m,info)\n"
+        "def many(v):return [v] if isinstance(v,N) else v\n"
+        "def smith(title,curves,x=None,name='f',unit='Hz',z0=50,kind='z'):\n"
+        " if kind not in('z','y','s'):raise ValueError(\"kind must be 'z', 'y' or 's'\")\n"
+        /* Reflection coefficient */
+        " def s(v):\n"
+        "  if kind=='s':return complex(v)\n"
+        "  v=v/z0 if kind=='z' else v*z0\n"
+        "  try:g=1 if abs(v)>1e99 else (v-1)/(v+1)\n"
+        "  except ZeroDivisionError:g=nan\n"
+        "  return complex(g if kind=='z' else -g)\n"
+        " p=[[s(v) for v in many(c[1])] for c in curves]\n"
+        " def info(c,i):\n"
+        "  g=p[c][i]\n"
+        "  l=[]\n"
+        "  f=x[i] if x is not None and i<len(x) else 0\n"
+        "  if f:l.append(name+'='+si(f,5,unit))\n"
+        "  if abs(1-g)<1e-9:l.append('Z=open')\n"
+        "  else:\n"
+        "   z=z0*(1+g)/(1-g)\n"
+        "   r=z.real\n"
+        "   X=z.imag\n"
+        "   e=1e-9*(abs(z)+abs(z0))\n"
+        "   if abs(r)<e:r=0\n"
+        "   if abs(X)<e:X=0\n"
+        "   l+=['Z='+si(r),' %sj%s ohm'%('-' if X<0 else '+',si(abs(X)))]\n"
+        "   if f and unit=='Hz' and X:\n"
+        "    w=2*math.pi*f\n"
+        "    l.append('L='+si(X/w,4,'H') if X>0 else 'C='+si(-1/w/X,4,'F'))\n"
+        "  m=abs(g)\n"
+        "  l+=['S='+si(m),'angle=%.1fdeg'%math.degrees(math.atan2(g.imag,g.real)),"
+            "'SWR='+(si((1+m)/(1-m)) if m<.999999 else 'inf' if m<1.000001 else '-'),"
+            "'RL='+(si(-20*math.log(m,10),4,'dB') if m>1e-9 else 'inf')]\n"
+        "  return l\n"
+        " points(title,curves,p,1,1,info)\n"
+        "def polar(title,curves,x=None,name='x',unit='',top=None):\n"
+        " p=[]\n"
+        " t=[]\n"
+        " for c in curves:\n"
+        "  v=many(c[1])\n"
+        "  a=None\n"
+        "  if callable(v):\n"
+        "   a=range(0,361,2)\n"
+        "   r=array('d',bytes(1448))\n"
+        "   sample(v,a,r)\n"
+        "  elif pair(v) and not isinstance(v[0],N):a,r=v\n"
+        "  if a:v=[r[i]*complex(math.cos(math.radians(a[i])),"
+            "math.sin(math.radians(a[i]))) for i in range(min(len(a),len(r)))]\n"
+        "  p.append([complex(i) for i in v])\n"
+        "  t.append(a and (a,r))\n"
+        " m=limit(top or max([0]+[abs(v) for q in p for v in q if abs(v)<1e200]))\n"
+        " def info(c,i):\n"
+        "  v=p[c][i]\n"
+        "  l=[]\n"
+        "  if x is not None and i<len(x):l.append(name+'='+si(x[i],5,unit))\n"
+        "  if t[c]:return l+['r='+si(t[c][1][i]),'angle=%.1fdeg'%t[c][0][i]]\n"
+        "  return l+['r='+si(abs(v)),"
+            "'angle=%.1fdeg'%math.degrees(math.atan2(v.imag,v.real)),"
+            "'re='+si(v.real),'im='+si(v.imag)]\n"
+        " points(title,curves,p,2,m,info)\n";
+    mp_obj_t dict = mp_obj_new_dict(32);
+    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_chart),
+        MP_OBJ_FROM_PTR(&chart_obj));
+    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_limit),
+        MP_OBJ_FROM_PTR(&limit_obj));
+    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_si),
+        MP_OBJ_FROM_PTR(&si_obj));
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_is_num),
         MP_OBJ_FROM_PTR(&is_num_obj));
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_graph),
@@ -725,9 +1126,9 @@ void graph_init(void)
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_window),
         MP_OBJ_FROM_PTR(&window_obj));
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_form),
-        mp_load_global(MP_QSTR_form));
+        mp_obj_subscr(module, MP_OBJ_NEW_QSTR(MP_QSTR_form), MP_OBJ_SENTINEL));
     mp_obj_t args[2] = { mp_obj_new_str(code, sizeof code - 1), dict };
-    mp_call_function_n_kw(mp_load_global(MP_QSTR_exec), 2, 0, args);
+    mp_call_function_n_kw(exec, 2, 0, args);
 
     sample = mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(MP_QSTR_sample),
         MP_OBJ_SENTINEL);
@@ -736,7 +1137,62 @@ void graph_init(void)
     show_window = mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(MP_QSTR_view),
         MP_OBJ_SENTINEL);
     /* Python must not free them */
-    mp_store_global(MP_QSTR__graph, dict);
-    mp_store_global(MP_QSTR_plot, mp_obj_subscr(dict,
-        MP_OBJ_NEW_QSTR(MP_QSTR_plot), MP_OBJ_SENTINEL));
+    mp_obj_dict_store(module, MP_OBJ_NEW_QSTR(MP_QSTR__graph), dict);
+    code_dict = dict;
+}
+
+/* Call one of the Python functions with the same arguments */
+static mp_obj_t forward(qstr name, size_t n_args, mp_obj_t const *args,
+    mp_map_t *kw_args)
+{
+    mp_obj_t all[24];
+    size_t n = n_args, names = 0;
+    start_code();
+    if(n_args + 2 * kw_args->used > 24)
+        mp_raise_TypeError(MP_ERROR_TEXT("too many arguments"));
+    for(size_t i = 0; i < n_args; i++)
+        all[i] = args[i];
+    for(size_t i = 0; i < kw_args->alloc; i++) {
+        mp_map_elem_t *e = &kw_args->table[i];
+        if(e->key == MP_OBJ_NULL || e->key == MP_OBJ_SENTINEL)
+            continue;
+        all[n++] = e->key;
+        all[n++] = e->value;
+        names++;
+    }
+    return mp_call_function_n_kw(mp_obj_subscr(code_dict, MP_OBJ_NEW_QSTR(name),
+        MP_OBJ_SENTINEL), n_args, names, all);
+}
+
+/* plot(title, x, curves, name="x", unit="", log="", y=None) */
+static mp_obj_t plot(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
+{
+    return forward(MP_QSTR_plot, n_args, args, kw_args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(plot_obj, 0, plot);
+
+/* smith(title, curves, x=None, name="f", unit="Hz", z0=50, kind="z") */
+static mp_obj_t smith(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
+{
+    return forward(MP_QSTR_smith, n_args, args, kw_args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(smith_obj, 0, smith);
+
+/* polar(title, curves, x=None, name="x", unit="", top=None) */
+static mp_obj_t polar(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
+{
+    return forward(MP_QSTR_polar, n_args, args, kw_args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_KW(polar_obj, 0, polar);
+
+void graph_init(void)
+{
+    mp_obj_t none = mp_const_none;
+    module = mp_call_function_n_kw(mp_load_global(MP_QSTR_globals), 0, 0, &none);
+    exec = mp_load_global(MP_QSTR_exec);
+    mp_store_global(MP_QSTR__info, MP_OBJ_FROM_PTR(&info_obj));
+    mp_store_global(MP_QSTR_si, MP_OBJ_FROM_PTR(&si_obj));
+    mp_store_global(MP_QSTR_plot, MP_OBJ_FROM_PTR(&plot_obj));
+    mp_store_global(MP_QSTR_smith, MP_OBJ_FROM_PTR(&smith_obj));
+    mp_store_global(MP_QSTR_polar, MP_OBJ_FROM_PTR(&polar_obj));
 }

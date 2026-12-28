@@ -7,6 +7,7 @@
 int num_finite(double v);
 double num_abs(double v);
 int num_floor(double v);
+double num_sqrt(double v);
 /* About 13 right digits. [v] must be positive. */
 double num_log10(double v);
 double num_pow10(double v);

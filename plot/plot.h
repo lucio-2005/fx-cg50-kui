@@ -60,10 +60,28 @@ int plot_calculate(plot_t const *p, curve_t *c);
 
 void plot_draw_axes(plot_t const *p);
 void plot_draw_curve(plot_t const *p, curve_t const *c);
+/* Lines of a curve that isn't calculated before, for a few points */
+void plot_draw_lines(plot_t const *p, curve_t const *c);
 /* Cursor at a point of a curve */
 void plot_draw_cursor(plot_t const *p, curve_t const *c, int i);
+/* Only the point */
+void plot_draw_point(plot_t const *p, curve_t const *c, int i);
 /* Pixel of a point. It can be far outside. Returns 0 if there's none. */
 int plot_pixel(plot_t const *p, curve_t const *c, int i, int *x, int *y);
+
+/*** Charts: a Smith chart or polar graph ***/
+
+/* These have the same scale in both directions, and x and y from -1 to 1 fill
+   the circle. [zoom] is 1 for all of it. */
+void plot_layout_chart(plot_t *p, double x, double y, double zoom);
+/* Lines of a chart, as a curve of floats from plot_memory(). Lines are separated
+   by infinity. Return 0 if there isn't enough memory. */
+int plot_smith(curve_t *grid, int sign);
+int plot_polar(curve_t *grid, int rings);
+/* Circle around the center */
+void plot_draw_circle(plot_t const *p, double radius, int color);
+/* Text at a position of the chart, if it's visible */
+void plot_draw_label(plot_t const *p, double x, double y, char const *text);
 
 /* A value on an axis as text, with enough digits to see the difference between
    two pixels */

@@ -377,6 +377,35 @@ void plot_draw_curve(plot_t const *p, curve_t const *c)
     }
 }
 
+void plot_draw_lines(plot_t const *p, curve_t const *c)
+{
+    int l = p->x, t = p->y, r = p->x + p->w - 1, b = p->y + p->h - 1;
+    int x0 = 0, y0 = 0, x, y, started = 0;
+    for(int i = 0; i < c->n; i++)
+    {
+        int visible = plot_pixel(p, c, i, &x, &y);
+        if(visible && started)
+        {
+            int x1 = x0, y1 = y0, x2 = x, y2 = y;
+            if(cut(&x1, &y1, x2, y2, l, t, r, b)
+                && cut(&x2, &y2, x1, y1, l, t, r, b))
+                draw_line(x1, y1, x2, y2, c->color);
+        }
+        started = visible;
+        x0 = x;
+        y0 = y;
+    }
+}
+
+void plot_draw_point(plot_t const *p, curve_t const *c, int i)
+{
+    int x, y;
+    if(!plot_pixel(p, c, i, &x, &y) || x < p->x || x >= p->x + p->w
+        || y < p->y || y >= p->y + p->h) return;
+    box(p, x - 3, y - 3, x + 3, y + 3, BLACK);
+    box(p, x - 2, y - 2, x + 2, y + 2, c->color);
+}
+
 void plot_draw_cursor(plot_t const *p, curve_t const *c, int i)
 {
     int x, y;
@@ -385,8 +414,7 @@ void plot_draw_cursor(plot_t const *p, curve_t const *c, int i)
     for(int k = p->y; k < p->y + p->h; k += 3) draw_pixel(x, k, BLACK);
     if(y < p->y || y >= p->y + p->h) return;
     for(int k = p->x; k < p->x + p->w; k += 3) draw_pixel(k, y, BLACK);
-    box(p, x - 3, y - 3, x + 3, y + 3, BLACK);
-    box(p, x - 2, y - 2, x + 2, y + 2, c->color);
+    plot_draw_point(p, c, i);
 }
 
 void plot_text(char text[NUM_TEXT], plot_t const *p, int axis, double value)

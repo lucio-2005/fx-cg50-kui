@@ -22,6 +22,16 @@ int num_floor(double v)
     return i - (i > v);
 }
 
+double num_sqrt(double v)
+{
+    if(!(v > 0)) return 0;
+    /* Start with half of the exponent */
+    bits_t b = { .v = v };
+    b.bits = (b.bits >> 1) + (511ull << 52) + (1ull << 51);
+    for(int i = 0; i < 6; i++) b.v = (b.v + v / b.v) * 0.5;
+    return b.v;
+}
+
 double num_log10(double v)
 {
     bits_t b = { .v = v };
