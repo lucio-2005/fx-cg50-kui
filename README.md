@@ -6,7 +6,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). It looks lik
 |:-:|:-:|
 | ![Menu with three coloured icons](.github/menu.png) | ![List with a selected row and a formula below it](.github/list.png) |
 
-**This is an early version.** It has menus, lists, forms, windows and formulas, but files, graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
+**This is an early version.** It has menus, lists, forms, windows and formulas, but graphs and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
@@ -104,6 +104,25 @@ try: tr, = spice.run(netlist, kui.progress)
 except kui.Cancel: print("Cancelled")
 ```
 
+### Files
+
+| Function | What it does |
+|-|-|
+| `kui.choose_file(folder="/", ends="")` | Lets the user choose a file, and returns its path or `None`. With `ends=".txt"`, or a list of endings, only these files appear |
+| `kui.new_file(text, name="", ends="")` | Asks for the name of a new file, and returns its path or `None`. It adds the ending, and asks before replacing a file |
+| `kui.save(path, value)` | Saves numbers, text, lists, tuples, dictionaries, `True`, `False` and `None` |
+| `kui.load(path, value=None)` | Loads them. If the file is missing or damaged, it returns `value` |
+| `kui.files(folder, ends="")` | List of the files in a folder. Folders are first and end with `/` |
+| `kui.delete(path)` | Deletes a file |
+
+`save` and `load` are useful for settings, as in [`examples/sketch.py`](examples/sketch.py):
+
+```python
+settings = kui.load("app.set", {"grid": True})
+```
+
+The file is text that looks like Python, but `load` never runs it as code. For other text files, use Python's `open`.
+
 ### Drawing
 
 | Function | What it does |
@@ -113,6 +132,10 @@ except kui.Cancel: print("Cancelled")
 | `kui.line(row, text, selected=False, color=0)` | Text in one of the rows, from 0 to 6. 38 letters fit |
 | `kui.scrollbar(first, total)` | Scroll bar for a list of `total` rows that starts at `first` |
 | `kui.formula(x, y, text, color=0)` | Draws a formula, and returns its width and height |
+| `kui.text(x, y, text, color=0, size=2, align=0)` | Text anywhere, and returns its width. The size goes from 0 to 2, and `align` is 0 for left, 1 for center and 2 for right |
+| `kui.rect(x1, y1, x2, y2, color)` | Filled rectangle |
+
+Positions go from (0, 0) to (395, 223), like in `gint`, and the functions of `gint` that draw also work here. Between the title and the F-keys, y goes from 28 to 195.
 
 ### Without screens
 
@@ -151,7 +174,7 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 
 | File | |
 |-|-|
-| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c) | The functions for Python |
+| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c) | The functions for Python |
 | [`core`](core) | The interface: theme, fonts and drawing |
 | [`tex`](tex) | Formulas |
 | [`port`](port) | Connection to the calculator, or to a computer for tests |

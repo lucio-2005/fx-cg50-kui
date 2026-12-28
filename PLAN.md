@@ -125,14 +125,14 @@ Target: about 60 kB for `kui.mpy`, with fonts and formulas.
       invalid input
 - [x] New field types need two functions, `format` and `parse`, in Python
 
-**1c. Lists and dialogs** (written and tested on a computer, not yet on the
-calculator)
-- [ ] Scrolling list of any length; items come from a list or a function
-- [ ] Message, yes/no, one-line question
-- [ ] Progress with cancel, usable directly as the progress function of
+**1c. Lists and dialogs**
+- [x] Scrolling list of any length; items come from a list or a function
+- [x] Message, yes/no, one-line question
+- [x] Progress with cancel, usable directly as the progress function of
       `spice.run()`
 
-**1d. Files and drawing area**
+**1d. Files and drawing area** (written and tested on a computer, not yet on the
+calculator)
 - [ ] File picker, load, save, settings kept between runs
 - [ ] Free drawing area that receives its own keys
 
