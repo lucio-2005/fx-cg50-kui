@@ -15,7 +15,10 @@ static double read(numbers_t const *n, int i)
 
 static double on_axis(axis_t const *a, double v)
 {
-    if(!num_finite(v) || num_abs(v) > 1e250) return NOTHING;
+    /* Also infinity and "not a number". Decimals are slow, so look at the
+       exponent: this is 2^830, about 1e250. */
+    union { double v; uint64_t bits; } b = { .v = v };
+    if((b.bits >> 52 & 0x7ff) > 1023 + 830) return NOTHING;
     if(!a->log) return v;
     return v > 0 ? num_log10(v) : NOTHING;
 }
@@ -140,13 +143,19 @@ void plot_layout(plot_t *p)
     p->x = UI_X + width(p, AXIS_LEFT) + 5;
     int right = p->right ? width(p, AXIS_RIGHT) + 5 : 1;
     p->w = SCREEN_W - UI_X - right - p->x;
+    for(int i = AXIS_X; i <= AXIS_RIGHT; i++)
+    {
+        axis_t *a = &p->axis[i];
+        a->scale = ((i == AXIS_X ? p->w : p->h) - 1) / (a->hi - a->lo);
+    }
 }
 
-static int pixel(double v, axis_t const *a, int size)
+static int pixel(double v, axis_t const *a)
 {
-    double t = (v - a->lo) * (size - 1) / (a->hi - a->lo) + 0.5;
+    /* Positive, as that's rounded down */
+    double t = (v - a->lo) * a->scale + (FAR + 0.5);
     /* The last one is also for "not a number" */
-    return t > FAR ? FAR : t > -FAR ? num_floor(t) : -FAR;
+    return t > 2 * FAR ? FAR : t > 0 ? (int)t - FAR : -FAR;
 }
 
 void plot_draw_axes(plot_t const *p)
@@ -159,7 +168,7 @@ void plot_draw_axes(plot_t const *p)
     lines_t s = { 0 };
     while(next_line(&p->axis[AXIS_X], most(p, AXIS_X), &s, &v, text))
     {
-        int x = p->x + pixel(v, &p->axis[AXIS_X], p->w);
+        int x = p->x + pixel(v, &p->axis[AXIS_X]);
         if(x < p->x || x >= p->x + p->w) continue;
         for(int y = p->y; y <= bottom; y += 2) draw_pixel(x, y, GRID);
         if(!*text) continue;
@@ -179,7 +188,7 @@ void plot_draw_axes(plot_t const *p)
         memset(&s, 0, sizeof s);
         while(next_line(&p->axis[side], most(p, side), &s, &v, text))
         {
-            int y = bottom - pixel(v, &p->axis[side], p->h);
+            int y = bottom - pixel(v, &p->axis[side]);
             if(y < p->y || y > bottom) continue;
             int left = side == AXIS_LEFT;
             for(int x = p->x; left && x < p->x + p->w; x += 2)
@@ -199,12 +208,12 @@ void plot_draw_axes(plot_t const *p)
         if(a->log || a->lo >= 0 || a->hi <= 0) continue;
         if(side == AXIS_X)
         {
-            int x = p->x + pixel(0, a, p->w);
+            int x = p->x + pixel(0, a);
             draw_line(x, p->y, x, bottom, UI_GRAY);
         }
         else
         {
-            int y = bottom - pixel(0, a, p->h);
+            int y = bottom - pixel(0, a);
             draw_line(p->x, y, p->x + p->w - 1, y, UI_GRAY);
         }
     }
@@ -221,8 +230,8 @@ int plot_pixel(plot_t const *p, curve_t const *c, int i, int *x, int *y)
     if(i < 0 || i >= c->n) return 0;
     double vx = plot_x(p, c, i), vy = plot_y(p, c, i);
     if(vx == NOTHING || vy == NOTHING) return 0;
-    *x = p->x + pixel(vx, &p->axis[AXIS_X], p->w);
-    *y = p->y + p->h - 1 - pixel(vy, &p->axis[c->axis], p->h);
+    *x = p->x + pixel(vx, &p->axis[AXIS_X]);
+    *y = p->y + p->h - 1 - pixel(vy, &p->axis[c->axis]);
     return 1;
 }
 
@@ -341,7 +350,7 @@ void plot_draw_curve(plot_t const *p, curve_t const *c)
     if(c->style == STYLE_BARS)
     {
         axis_t const *a = &p->axis[c->axis];
-        zero = a->log ? p->y + p->h : p->y + p->h - 1 - pixel(0, a, p->h);
+        zero = a->log ? p->y + p->h : p->y + p->h - 1 - pixel(0, a);
         /* Bars fill 3/4 of the space between them */
         int space = p->w;
         for(int i = 2; i < c->size; i += 2)

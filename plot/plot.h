@@ -13,6 +13,7 @@ typedef struct {
     double lo, hi;
     int log;
     char const *unit;
+    double scale;                       /* pixels, from plot_layout() */
 } axis_t;
 
 /* Numbers of a curve, in the app's memory */
