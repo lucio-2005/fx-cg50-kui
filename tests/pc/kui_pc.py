@@ -18,10 +18,15 @@ def write(name, picture):
     f.write(b"P6 396 224 255\n")
     f.write(data)
 
+last = None   # copy of the last picture, if it isn't None
+
 def show(picture):
   global shown
+  if last is not None: last[:] = picture
   if save: write("%s%d.ppm" % (save, shown), picture)
   shown += 1
+
+def pixel(x, y): return last[2 * (396 * y + x)] | last[2 * (396 * y + x) + 1] << 8
 
 def getkey():
   k = keys.pop(0)

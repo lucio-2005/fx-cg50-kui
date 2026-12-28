@@ -36,6 +36,10 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   kui_pc.keys = [KEY_EXE, KEY_EXIT, KEY_EXIT]
   kui.pick("LIST", ["Broken"], lambda i: broken())
   kui.run()
+  kui_pc.keys = []
+  for i in range(5): kui_pc.keys += [KEY_EXE, KEY_EXIT, KEY_DOWN]
+  kui_pc.keys += [KEY_EXIT]
+  import plots
   kui.delete(sketch.__file__.replace("sketch.py", "sketch.set"))
   sys.exit()
 
@@ -457,21 +461,165 @@ gc.threshold(20000)
 
 assert kui_pc.errors == errors
 
-# The example with SPICE: a run, a mistake, and cancelling
+# The example with SPICE: a run and its graphs, cancelling, and a mistake
+class Plot(dict):
+  xlog = False
 class spice:
   def run(text, progress):
-    assert "r1 in out 1.0k" in text
+    assert "l1 a out 10m" in text
     for i in range(3): progress(i, "Transient")
-    if kui_pc.clock % 2: raise RuntimeError("no convergence")
-    return [{"time": [i / 1000 for i in range(9)], "v(out)": [i / 2 for i in range(9)]}]
+    if spice.fails: raise RuntimeError("no convergence")
+    x = [i + 1 for i in range(9)]
+    tr, ac = Plot({"time": x, "v(out)": x, "v(in)": x, "i(v1)": x}), Plot(
+      {"frequency": x, "vdb(out)": x, "vp(out)": x})
+    tr.sweep, ac.sweep, ac.xlog = "time", "frequency", True
+    return tr, ac
 sys.modules["spice"] = spice
-for clock, keys in ((0, [KEY_EXIT, KEY_EXIT]), (1, [KEY_EXE, KEY_EXIT])):
-  kui_pc.clock = clock + 1000
-  kui_pc.keys = [KEY_UP, KEY_EXE] + ([KEY_EXIT] if clock > 5 else [0, 0, 0]) + keys
+start = [KEY_UP, KEY_EXE]
+graphs = [KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_DOWN, KEY_EXE, KEY_ADD, KEY_EXIT, KEY_EXIT]
+for spice.fails, keys, shown_errors in ((0, [0, 0, 0] + graphs, 0), (0, [KEY_EXIT], 0), (1, [0, 0, 0, KEY_EXE], 1)):
+  errors = kui_pc.errors
+  kui_pc.keys = start + keys + [KEY_EXIT]
   sys.modules.pop("kuispice", None)
   import kuispice
   assert kui_pc.keys == [] and kui._blocks() == 0
+  assert kui_pc.errors - errors == shown_errors
 print("lists and windows ok")
+
+# Graphs
+from array import array
+import math
+nan, inf = float("nan"), float("inf")
+kui_pc.last = bytearray(396 * 224 * 2)
+def picture(*args, keys="", **options):
+  kui.plot(*args, **options)
+  scenes.press(keys)
+  kui._draw()
+  kui.show()
+  kui.back()
+BLUE = 2 << 11 | 8 << 6 | 28
+
+# Points are on the right pixels: with these ends, the frame is around the first
+# and the last ones
+def frame():
+  y = 100
+  left = min(x for x in range(200) if kui_pc.pixel(x, 176) == 0 and kui_pc.pixel(x, 60) == 0
+    and kui_pc.pixel(x, 170) == 0)
+  right = max(x for x in range(300, 396) if kui_pc.pixel(x, 60) == 0 and kui_pc.pixel(x, 170) == 0
+    and kui_pc.pixel(x, 32) == 0)
+  return left + 1, right - 1
+def blue(x0, y0, x1, y1): return sorted((x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)
+  if kui_pc.pixel(x, y) == BLUE)
+for log, xs, ys, ends in (("", [0, 1, 2, 4], [0, 1, 3, 4], (0, 4)),
+    ("xy", [1, 10, 100, 10000], [1, 10, 1000, 10000], (1, 10000))):
+  picture("P", None, [("p", (xs, ys), "", "points")], log=log, y=ends, keys="F1")
+  left, right = frame()
+  found = blue(left, 32, right, 176)
+  for (a, b) in ((0, 0), (1, 1), (2, 3), (4, 4)):
+    x, y = left + ((right - left) * a * 2 + 4) // 8, 176 - (144 * b * 2 + 4) // 8
+    assert (x, y) in found, (log, a, b, x, y)
+    found = [(u, v) for u, v in found if abs(u - x) > 1 or abs(v - y) > 1]
+  assert found == [], found
+
+# Dense curves: each column goes from the lowest to the highest value
+random.seed(5)
+for n in (3000, 20000):
+  v = array("d", bytes(8 * n))
+  for i in range(n): v[i] = random.random() * (1 + math.sin(i * 9 / n)) - 1
+  picture("D", None, [("d", v)], y=(-1.2, 1.2), keys="F1")
+  left, right = frame()
+  columns = {}
+  for i in range(n):
+    x = left + int(i * (right - left) / (n - 1) + .5)
+    y = 176 - math.floor((v[i] + 1.2) * 144 / 2.4 + .5)
+    a, b = columns.get(x, (999, 0))
+    columns[x] = min(a, y), max(b, y)
+  for x, (a, b) in columns.items():
+    assert all(kui_pc.pixel(x, y) == BLUE for y in range(a, b + 1)), (x, a, b)
+
+# Lines to points far outside are cut, and don't touch the rest
+picture("F", None, [("f", ([0, 1, 2], [0, 1e9, 0]))], y=(-1, 1), keys="F1")
+left, right = frame()
+assert all(x <= left + 1 or x >= right - 1 for x, y in blue(left, 32, right, 176))
+kui_pc.last = None
+# Zoom, move and back; the value at the cursor stays
+kui.plot("Z", scenes.T, [("d", scenes.DECAY), ("p", scenes.PARABOLA)])
+kui._draw()
+before = kui._checksum()
+scenes.press("ADD ADD ADD F1 LEFT RIGHT UP DOWN F1 SUB F2")
+kui._draw()
+assert kui._checksum() == before
+scenes.press("DOWN")
+assert kui.selected() == 1
+kui.back()
+# Hidden curves, but not all of them, and the window
+kui_pc.keys = [KEY_F3, KEY_F2, KEY_DOWN, KEY_F2, KEY_EXIT, KEY_DOWN, KEY_F4, KEY_1, KEY_EXE, KEY_2, KEY_EXE,
+  KEY_3, KEY_EXE, KEY_1, KEY_EXE, KEY_EXIT, KEY_EXIT]
+kui.plot("H", (0, 5), [("a", math.sin), ("b", math.cos)])
+kui.run()
+assert kui_pc.keys == [] and kui._blocks() == 0
+
+# Strange values and mistakes
+ODD = [nan, inf, -inf, 0, -0.0, 1e308, -1e308, 5e-324, 1e-300, 1, -1, 1 + 1e-15, 1e200, 1e249, 3]
+for i in range(1500):
+  n = random.choice((0, 1, 2, 3, 10, 400))
+  pool = random.choice((ODD, [5], [0], [nan], ODD[3:4] + ODD[7:13], None))
+  def values(n):
+    if pool: return [random.choice(pool) for _ in range(n)]
+    e = 10 ** random.randrange(-200, 200)
+    return [random.uniform(-e, e) for _ in range(n)]
+  xs = random.choice((None, values(n), array("f", [1] * n), sorted(values(n)), (0, 1), (-1e-9, 1e9)))
+  curves = [("c%d" % k, array("d", values(n)) if k % 2 else values(n), random.choice(("", "V", "dB")),
+    random.choice(("line", "points", "bars"))) for k in range(random.randrange(1, 9))]
+  try: kui.plot("O", xs, curves, log=random.choice(("", "x", "y", "xy")), y=random.choice((None, None,
+    (0, 1), (1e-9, 1e9))))
+  except ValueError: continue
+  for k in range(8):
+    kui._draw()
+    kui._press(random.choice((KEY_F1, KEY_F2, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ADD, KEY_ADD, KEY_SUB)))
+  kui._draw()
+  while kui._blocks(): kui.back()
+# Arrays that change while they're shown, and functions that close the screen
+x, y = array("d", range(500)), array("d", range(500))
+kui.plot("C", x, [("y", y)])
+kui._draw()
+for i in range(9): x.append(5000 + i); y.append(i)
+scenes.press("RIGHT ADD")
+kui._draw()
+kui.back()
+def closes(x): kui.back(); return x
+kui.plot("C", (0, 1), [("c", closes)])
+kui._draw()
+assert kui._blocks() == 0
+def wrong(x): return "a"
+kui.plot("C", (0, 1), [("c", wrong)])
+raises(kui._draw, TypeError)
+kui.back()
+for f in (lambda: kui.plot("x", None, []), lambda: kui.plot("x", None, [("a", [1])] * 9),
+    lambda: kui.plot("x", [1, 2], [("a", [1])]), lambda: kui.plot("x", None, [("a", math.sin)]),
+    lambda: kui.plot("x", (1, 0), [("a", math.sin)]), lambda: kui.plot("x", (0, 1), [("a", [1], "", "z")]),
+    lambda: kui.plot("x", (0, 1), [("a", math.sin)], log="x"), lambda: kui.plot("x", (nan, 1), [("a", [1])]),
+    lambda: kui.plot("x", (0, 1), [("a", [1])], y=(1, 1)), lambda: kui.plot("x", (0, 1), [("a", [1])], y=(nan, 1)),
+    lambda: kui.plot("x", (0, 1), [("a", [1])], y=(-1, 1), log="y")):
+  raises(f, ValueError)
+for f in (lambda: kui.plot("x", None, [("a", ["b"])]), lambda: kui.plot(1, None, [("a", [1])]),
+    lambda: kui.plot("x", None, [(1, [1])]), lambda: kui.plot("x", None, [("a", [1], 2)]),
+    lambda: kui.plot("x", None, 5)):
+  raises(f, TypeError)
+assert kui._blocks() == 0
+
+# Random keys on the examples
+errors = kui_pc.errors
+for i in range(60):
+  kui_pc.keys = [random.choice(ALL + [KEY_EXIT, KEY_EXE, KEY_DOWN, KEY_ADD, KEY_F1]) for _ in range(200)] + [None]
+  gc.threshold(2000 if i % 4 == 0 else 50000)
+  sys.modules.pop("plots", None)
+  try: import plots
+  except KeyboardInterrupt: pass
+  while kui._blocks(): kui.back()
+gc.threshold(20000)
+assert kui_pc.errors == errors
+print("graphs ok")
 
 # Values that are kept in files
 import os
@@ -689,6 +837,8 @@ def open_all():
   kui.menu("M", (("A", 0, "x^2", None),))
   kui.pick("L", ["a", "b"])
   kui.form("F", scenes.FIELDS, {"t": 1})
+  kui.plot("G", None, [("a", [1, 2, 3]), ("b", [3, 1, 2])])
+  kui._draw()
   kui.ask(s)
   kui._draw()
 kui._test(True)

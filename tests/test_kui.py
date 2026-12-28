@@ -1,5 +1,5 @@
 # Copy kui.mpy, scenes.py, expected.py and this file to the
-# calculator, then open this one. It takes about 15 seconds. EXIT: quit
+# calculator, then open this one. It takes about 30 seconds. EXIT: quit
 import gc
 import time
 gc.collect()
@@ -27,6 +27,19 @@ def measure(draw):
   return (time.monotonic() - t) / 20
 drawing = measure(scenes.formulas(scenes.PAGES[2]))
 form = measure(scenes.FORMS[0])
+# A graph with 2 curves of 1000 points: all of it, and only with another cursor
+from array import array
+from gint import KEY_LEFT, KEY_F2
+x = array("d", bytes(8000))
+y = array("d", bytes(8000))
+for i in range(1000): x[i] = i * 1e-5; y[i] = i * (1000 - i) * 1e-5
+kui.plot("SPEED", x, (("a", y, "V"), ("b", x, "A")), "t", "s")
+def graph(key):
+  kui._press(key)
+  kui._draw()
+curves = measure(lambda: graph(KEY_F2))
+cursor = measure(lambda: graph(KEY_LEFT))
+kui.back()
 t = time.monotonic()
 for i in range(20): kui.show()
 showing = (time.monotonic() - t) / 20
@@ -79,9 +92,10 @@ ok = not wrong and files and len(levels) == 6 and not kui._blocks() and lost < 3
 kui.status(("Test",))
 kui.line(0, "Screens     :%d of %d right" % (len(EXPECTED) - len(wrong), len(EXPECTED)))
 kui.line(1, "Memory      :%d kB, %d lost" % (used // 1024, max(lost, 0)))
-kui.line(2, "Loading     :%d ms" % (load * 1000))
-kui.line(3, "Drawing     :%d ms, form %d ms" % (drawing * 1000, form * 1000))
-kui.line(4, "Showing     :%d ms, saving %d ms" % (showing * 1000, saving * 1000))
+kui.line(2, "Loading     :%d ms, saving %d ms" % (load * 1000, saving * 1000))
+kui.line(3, "Drawing     :%d, form %d, show %d ms" % (drawing * 1000, form * 1000,
+  showing * 1000))
+kui.line(4, "Graph       :%d ms, cursor %d ms" % (curves * 1000, cursor * 1000))
 kui.line(5, "Timer       :%d ms, stack %d + %d" % (timer * 1000, levels[0],
   (levels[-1] - levels[0]) // 5))
 kui.line(6, "all passed" if ok else "FAILED %s, files %s" % (wrong, files), False,

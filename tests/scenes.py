@@ -1,6 +1,7 @@
 # Screens drawn by the tests, on the calculator and on a computer
 import kui
 import gint
+from array import array
 
 MISTAKES = (r"\foo{y}+1", r"\frac{a}{b", r"\frac", "", r"\vec{}+\sqrt[", "}}x^",
   r"\begin{foo}a&b\end{bar}", r"\left(\left(x\right]", "{" * 300,
@@ -108,6 +109,28 @@ WINDOWS = [window(f, k) for f, k in ((lambda: kui.message("Short"), ""),
   (lambda: kui.ask("Value?", float), "NEG NEG EXE"),
   (lambda: kui.ask("Name?", str, "x" * 60), "F6 DOWN"))]
 
+# Graphs
+T = array("d", [i / 1000 for i in range(501)])
+DECAY = array("f", [4 - 8 * t if t < .25 else 16 * (t - .25) for t in T])
+PARABOLA = [1e-3 * t * t for t in T]
+def graph(keys, *args, **options):
+  def draw():
+    kui.plot("GRAPH", *args, **options)
+    for k in keys.split(): kui._draw(); press(k)
+    kui._draw()
+    while kui._blocks(): kui.back()
+  return draw
+TWO = (T, [("v(out)", DECAY, "V"), ("i(r1)", PARABOLA, "A")], "time", "s")
+def inverse(x): return 1 / x
+GRAPHS = [graph("", *TWO), graph("F1", *TWO), graph("ADD ADD ADD DOWN RIGHT", *TWO),
+  graph("F1 ADD RIGHT UP", *TWO), graph("F3 F2 EXIT", *TWO), graph("F4", *TWO),
+  graph("", (1, 1e6), [("1/f", inverse, "V")], "f", "Hz", "xy"),
+  graph("ADD ADD ADD", (1, 1e6), [("1/f", inverse, "dB")], "f", "Hz", "x"),
+  graph("F1", (-4, 4), [("1/x", inverse), ("x", float)], y=(-3, 3)),
+  graph("RIGHT", None, [("Bars", [3, 5, -2, 7, 1, 4], "", "bars")]),
+  graph("F1", None, [("Line", ([0, 1, 1, 0, 0], [0, 0, 1, 1, .5])),
+    ("Points", ([.5, .2], [.5, .7]), "", "points")])]
+
 def free():
   kui.title("FREE DRAWING")
   for i in range(3):
@@ -118,4 +141,4 @@ def free():
   kui.rect(100, 160, 90, 170, 0)
   kui.text(390, 200, "Cut at the side")
   kui.text(-20, -5, "Cut")
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free]
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS
