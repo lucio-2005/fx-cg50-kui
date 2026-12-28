@@ -55,8 +55,13 @@ def save_picture():
 
 def set_up():
   kui.form("SET UP", (("Colour", "color", [n for n, _ in COLORS]),
-    ("Grid", "grid", bool)), settings, lambda k: kui.save("sketch.set", settings))
+    ("Grid", "grid", bool)), settings)
 
 kui.screen(draw, key, (("OPEN", open_picture), ("SAVE", save_picture),
   (">SET UP", set_up), ("CLEAR", picture.clear)))
-kui.run()
+# Writing a file is slow, so only do it at the end, if something changed. This
+# also works for AC/ON.
+before = dict(settings)
+try: kui.run()
+finally:
+  if settings != before: kui.save("sketch.set", settings)
