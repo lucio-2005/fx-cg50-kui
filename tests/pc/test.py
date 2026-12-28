@@ -85,7 +85,7 @@ while presses < 100000:
   except KeyboardInterrupt: pass
   presses += n - len(kui_pc.keys)
   while kui._blocks(): kui.back()
-assert kui_pc.errors == 0
+assert kui._errors() == 0
 print("random keys ok")
 
 # Screens on top of each other
@@ -341,7 +341,7 @@ for i in range(100):
   except KeyboardInterrupt: pass
   while kui._blocks(): kui.back()
 print("forms ok")
-errors = kui_pc.errors
+errors = kui._errors()
 
 # Lists
 def pick(items, keys, chosen=None, fkeys=()):
@@ -459,7 +459,7 @@ for i in range(100):
   while kui._blocks(): kui.back()
 gc.threshold(20000)
 
-assert kui_pc.errors == errors
+assert kui._errors() == errors
 
 # The example with SPICE: a run and its graphs, cancelling, and a mistake
 class Plot(dict):
@@ -470,21 +470,39 @@ class spice:
     for i in range(3): progress(i, "Transient")
     if spice.fails: raise RuntimeError("no convergence")
     x = [i + 1 for i in range(9)]
+    # The same order as the real one, which isn't the one in the netlist
     tr, ac = Plot({"time": x, "v(out)": x, "v(in)": x, "i(v1)": x}), Plot(
       {"frequency": x, "vdb(out)": x, "vp(out)": x})
     tr.sweep, ac.sweep, ac.xlog = "time", "frequency", True
-    return tr, ac
+    return ac, tr
 sys.modules["spice"] = spice
 start = [KEY_UP, KEY_EXE]
 graphs = [KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_DOWN, KEY_EXE, KEY_ADD, KEY_EXIT, KEY_EXIT]
 for spice.fails, keys, shown_errors in ((0, [0, 0, 0] + graphs, 0), (0, [KEY_EXIT], 0), (1, [0, 0, 0, KEY_EXE], 1)):
-  errors = kui_pc.errors
+  errors = kui._errors()
   kui_pc.keys = start + keys + [KEY_EXIT]
   sys.modules.pop("kuispice", None)
   import kuispice
   assert kui_pc.keys == [] and kui._blocks() == 0
-  assert kui_pc.errors - errors == shown_errors
+  assert kui._errors() - errors == shown_errors
 print("lists and windows ok")
+
+# An error in a program: the message has its file and line
+import os
+sys.path.append(os.getcwd() + "/build/pc")
+with open("build/pc/kuierr.py", "w") as f: f.write("""import kui
+class Mine(Exception): pass
+def inner(): raise Mine("own")
+def outer(i):
+  if i: inner()
+  [][1]
+""")
+import kuierr
+for i, line in ((0, 6), (1, 3)):
+  try: kuierr.outer(i)
+  except Exception as e: file, n = kui._where(e)
+  assert file.endswith("kuierr.py") and n == line, (file, n)
+assert kui._where(ValueError()) is None
 
 # Graphs
 from array import array
@@ -608,8 +626,11 @@ for f in (lambda: kui.plot("x", None, [("a", ["b"])]), lambda: kui.plot(1, None,
   raises(f, TypeError)
 assert kui._blocks() == 0
 
-# Random keys on the examples
-errors = kui_pc.errors
+# Every graph of the example, and then random keys
+errors = kui._errors()
+kui_pc.keys = [KEY_EXE, KEY_ADD, KEY_LEFT, KEY_EXIT, KEY_DOWN] * 5 + [KEY_EXIT]
+import plots
+assert kui_pc.keys == [] and kui._errors() == errors, "an example has an error"
 for i in range(60):
   kui_pc.keys = [random.choice(ALL + [KEY_EXIT, KEY_EXE, KEY_DOWN, KEY_ADD, KEY_F1]) for _ in range(200)] + [None]
   gc.threshold(2000 if i % 4 == 0 else 50000)
@@ -618,7 +639,7 @@ for i in range(60):
   except KeyboardInterrupt: pass
   while kui._blocks(): kui.back()
 gc.threshold(20000)
-assert kui_pc.errors == errors
+assert kui._errors() == errors
 print("graphs ok")
 
 # Values that are kept in files
@@ -765,9 +786,9 @@ def flash(keys):
   kui_pc.keys = keys
   import flash
 choose = [KEY_EXE, KEY_DOWN, KEY_EXE]
-errors = kui_pc.errors
+errors = kui._errors()
 flash(choose + [KEY_EXE, KEY_F2] + [KEY_EXE, KEY_F1] * 8 + [KEY_EXIT, KEY_EXIT])
-assert kui_pc.keys == [] and kui._blocks() == 0 and kui_pc.errors == errors
+assert kui_pc.keys == [] and kui._blocks() == 0 and kui._errors() == errors
 # These can also open the computer's own files, which may give errors
 for i in range(100):
   try: flash(choose + [random.choice(ALL + [KEY_EXE] * 9) for _ in range(200)] + [None])
@@ -785,11 +806,11 @@ for code, keys, shown_errors in (
     (manual[1], [KEY_UP, KEY_EXE, KEY_EXIT, KEY_UP, KEY_0, KEY_EXE, KEY_EXE, KEY_EXIT, KEY_EXIT], 1),
     (manual[2], [KEY_F1, KEY_5, KEY_EXE, KEY_2, KEY_EXE, KEY_F1, KEY_5, KEY_EXE, KEY_0, KEY_EXE,
       KEY_EXIT, KEY_F2, KEY_F1, KEY_EXIT], 0)):
-  errors = kui_pc.errors
+  errors = kui._errors()
   kui_pc.keys = keys
   exec(code, {"__name__": "app"})
   assert kui_pc.keys == [] and kui._blocks() == 0, (code, kui_pc.keys)
-  assert kui_pc.errors - errors == shown_errors, code
+  assert kui._errors() - errors == shown_errors, code
 print("manual ok")
 
 # Wrong arguments raise errors and leave nothing behind

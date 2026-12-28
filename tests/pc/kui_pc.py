@@ -1,8 +1,9 @@
 # Used by port_pc.c: gets the pictures and gives the keys. In keys, None is AC/ON,
 # 0 is no key until the timer, and -1 is coming back from the main menu.
 keys = []
+import gc
+
 shown = 0
-errors = 0    # shown by kui in a message
 clock = 0     # milliseconds
 DAY = 24 * 3600 * 1000
 save = None   # name for the pictures, such as "/tmp/screen"
@@ -21,8 +22,11 @@ def write(name, picture):
 last = None   # copy of the last picture, if it isn't None
 
 def show(picture):
-  global shown
-  if last is not None: last[:] = picture
+  global shown, last
+  if last is not None:
+    last = None
+    gc.collect()
+    last = bytes(picture)
   if save: write("%s%d.ppm" % (save, shown), picture)
   shown += 1
 

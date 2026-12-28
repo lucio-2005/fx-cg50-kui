@@ -13,10 +13,18 @@ source="$PWD/.pythonextra/$version"
 
 build="$PWD/build/pc"
 mkdir -p "$build"
-options=(USER_C_MODULES="$PWD/tests/pc/modules" BUILD="$build" FROZEN_MANIFEST=
+# The features of the calculator's Python, except the ones that need its hardware
+features="$(grep -E '^#define MICROPY_(PY_|CONFIG_|ENABLE_SOURCE|ENABLE_DOC|HELPER_|BUILTIN_|KBD_|MODULE_|ALLOC_PARSE|GC_ALLOC)' \
+    "$source/ports/sh/mpconfigport.h" | grep -vE 'INCLUDEFILE|SEED_INIT|PY_TIME')"
+if [ "$features" != "$(cat "$build/calculator.h" 2>/dev/null)" ]; then
+    rm -rf "$build"
+    mkdir -p "$build"
+    echo "$features" >"$build/calculator.h"
+fi
+options=(VARIANT_DIR="$PWD/tests/pc/variant" USER_C_MODULES="$PWD/tests/pc/modules" BUILD="$build" FROZEN_MANIFEST=
     MICROPY_PY_BTREE=0 MICROPY_PY_FFI=0 MICROPY_PY_SSL=0 MICROPY_PY_BLUETOOTH=0
     MICROPY_PY_THREAD=0 STRIP=
-    CFLAGS_EXTRA="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g"
+    CFLAGS_EXTRA="-fsanitize=address,undefined -fno-sanitize-recover=undefined -g -I$build"
     LDFLAGS_EXTRA="-fsanitize=address,undefined")
 { make -C "$source/mpy-cross" -j"$(nproc)" &&
     make -C "$source/ports/unix" -j"$(nproc)" "${options[@]}"; } >"$build/log" 2>&1 ||
