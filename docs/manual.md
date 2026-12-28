@@ -102,4 +102,4 @@ The file is next to the program. `finally` also saves it if AC/ON is pressed. On
 - `kui.timer(1000, function)` calls a function every second while the screen on top is visible.
 - Windows can open other windows, but only a few inside each other: the calculator has little memory for this.
 
-More examples are in [`examples`](../examples): [`flash.py`](../examples/flash.py) shows flashcards from a text file, [`list.py`](../examples/list.py) has lists and windows, [`plots.py`](../examples/plots.py) has graphs, and [`sketch.py`](../examples/sketch.py) draws freely.
+More examples are in [`examples`](../examples): [`flash.py`](../examples/flash.py) shows flashcards from a text file, [`list.py`](../examples/list.py) has lists and windows, [`plots.py`](../examples/plots.py) has graphs, [`charts.py`](../examples/charts.py) has Smith charts and polar graphs, and [`sketch.py`](../examples/sketch.py) draws freely.

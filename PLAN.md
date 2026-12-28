@@ -154,13 +154,14 @@ Target: about 20 kB.
       scatter, bar
 - [x] **2b. Interaction:** cursor with values, zoom, pan, up to 8 curves,
       signal picker
-- [ ] **2c. Engineering:** logarithmic axes and second vertical axis (written,
-      not yet tested on the calculator), Bode, polar
+- [x] **2c. Engineering:** logarithmic axes and second vertical axis, also for
+      Bode plots
+- [ ] Polar graphs (written, not yet tested on the calculator)
 - [ ] **2d. Smith chart:** impedance and admittance grids, points and curves,
-      SWR circle, readout of Z, reflection coefficient and SWR
-- [ ] Speed: with GCC's decimals, 2 curves of 1000 points took 138 ms, and
-      moving the cursor 27 ms. Measure again without the divisions, and link
-      `fastfp.c` if it's still needed
+      SWR circle, readout of Z, reflection coefficient and SWR (written, not yet
+      tested on the calculator)
+- [x] Speed on the calculator: 2 curves of 1000 points take 100 ms, and moving
+      the cursor 26 ms. `fastfp.c` isn't needed for now
 - [x] Reads Python's `array('d')` directly, without copying it
 - [x] Moving the cursor doesn't calculate the curves again
 

@@ -6,7 +6,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). It looks lik
 |:-:|:-:|
 | ![Menu with three coloured icons](.github/menu.png) | ![List with a selected row and a formula below it](.github/list.png) |
 
-**This is an early version.** It has menus, lists, forms, windows, formulas and graphs, but Smith charts, tables, circuits and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
+**This is an early version.** It has menus, lists, forms, windows, formulas and graphs, but tables, circuits and the rest of [the plan](PLAN.md) aren't there yet, and the functions below may change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
@@ -138,6 +138,23 @@ Values that can't be drawn, such as infinity, leave a gap. For complex numbers, 
 | F4 | Type the ends of the axes |
 
 See [`examples/plots.py`](examples/plots.py), and [`examples/kuispice.py`](examples/kuispice.py) for the results of [SPICE](https://github.com/lucio-2005/fx-cg50-spice).
+
+### Smith charts and polar graphs
+
+```python
+kui.smith("ANTENNA", [("Antenna", impedances), ("Load", 25 + 50j)], frequencies)
+kui.polar("PATTERN", [("Dipole", lambda angle: abs(math.sin(math.radians(angle))))])
+```
+
+`kui.smith(title, curves, x=None, name="f", unit="Hz", z0=50, kind="z")` draws impedances, given as complex numbers. Each curve is `(name, values, style)`, where the values are a list or only one number. `kind` is `"y"` for admittances and `"s"` for reflection coefficients.
+
+At the cursor, it shows the impedance, the reflection coefficient, the SWR and the return loss. `x` has the frequency of each point, and with it, the inductance or capacitance with the same reactance is shown too. `name` and `unit` are for `x`, if it isn't a frequency.
+
+`kui.polar(title, curves, x=None, name="x", unit="", top=None)` draws complex numbers, a function of the angle in degrees, or `(angles, values)`. `top` is the value at the border.
+
+The keys are the same as for other graphs, except that `+` and `-` zoom in both directions. On the Smith chart, F3 changes between the impedance grid, the admittance grid and both, and F4 draws the circle with the same SWR as the cursor. See [`examples/charts.py`](examples/charts.py).
+
+`kui.si(value, digits=4, unit="")` returns text with a prefix, such as `"3.142kV"`.
 
 ### Files
 
