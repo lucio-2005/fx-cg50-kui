@@ -107,4 +107,15 @@ WINDOWS = [window(f, k) for f, k in ((lambda: kui.message("Short"), ""),
   (lambda: kui.ask("Name?"), "LOG F5 LOG"), (lambda: kui.ask("How many?", int, 12), "3"),
   (lambda: kui.ask("Value?", float), "NEG NEG EXE"),
   (lambda: kui.ask("Name?", str, "x" * 60), "F6 DOWN"))]
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS
+
+def free():
+  kui.title("FREE DRAWING")
+  for i in range(3):
+    for j in range(3):
+      kui.text(20 + 176 * j, 40 + 30 * i, "Size %d" % i, 0x1f << 5 * i, i, j)
+  kui.rect(-10, 140, 50, 180, 0xfd20)
+  kui.rect(350, 150, 9999, 9999, 0x001f)
+  kui.rect(100, 160, 90, 170, 0)
+  kui.text(390, 200, "Cut at the side")
+  kui.text(-20, -5, "Cut")
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free]

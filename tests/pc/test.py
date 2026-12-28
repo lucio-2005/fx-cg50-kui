@@ -26,6 +26,10 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   kui_pc.keys = [KEY_EXE, KEY_F1, KEY_1, KEY_EXE, KEY_F2, KEY_F1, KEY_EXIT, KEY_DOWN,
     KEY_DOWN, KEY_EXE] + [0] * 60 + [KEY_EXIT, KEY_EXIT, KEY_EXIT]
   import list as example
+  kui_pc.keys = [KEY_EXE, KEY_RIGHT, KEY_EXE, KEY_F3, KEY_F4, KEY_EXIT, KEY_DOWN, KEY_EXE,
+    KEY_F2, KEY_LOG, KEY_EXIT, KEY_F1, KEY_EXIT, KEY_EXIT, KEY_F1]
+  import sketch
+  kui.delete("sketch.set")
   sys.exit()
 
 from expected import EXPECTED
@@ -436,6 +440,88 @@ for clock, keys in ((0, [KEY_EXIT, KEY_EXIT]), (1, [KEY_EXE, KEY_EXIT])):
   assert kui_pc.keys == [] and kui._blocks() == 0
 print("lists and windows ok")
 
+# Values that are kept in files
+import os
+FOLDER = os.getcwd() + "/build/pc/files/"
+for f in ("", "sub/"):
+  try: os.mkdir(FOLDER + f)
+  except OSError: pass
+for f, _, _ in [i[:3] for i in os.ilistdir(FOLDER)] + [i[:3] for i in os.ilistdir(FOLDER + "sub")]:
+  for d in ("", "sub/"):
+    try: kui.delete(FOLDER + d + f)
+    except OSError: pass
+T = FOLDER + "value"
+for v in (None, True, False, 0, -5, 10 ** 30, 1.5, -2e-300, 1e100, "", "a'b", 'a"b', "\\n\n\r\t\x01\x7f",
+    "caff\u00e8 \u4e2d \U0001f600", [], (), {}, [1], (1,), (1, 2), [[], [[]]], {"a": {"b": (1, [2])}},
+    {(1, 2): None, 3: "x", None: 4}, float("inf"), -float("inf"), scenes.MISTAKES, "x" * 5000):
+  kui.save(T, v)
+  r = kui.load(T)
+  assert r == v and type(r) == type(v), (v, r)
+def store(s):
+  with open(T, "w") as f: f.write(s)
+for s, v in ((" [ 1 , 2 , ] ", [1, 2]), ("(1)", 1), ("((1),)", (1,)), ("{1:2,\n3:4}", {1: 2, 3: 4}),
+    ("'\\u00e8\\x41'", "\u00e8A"), ("+5", 5), ("1_0", None)):
+  store(s)
+  assert v is None or kui.load(T) == v, s
+# Damaged files, and ones with code, give the other value
+for s in ("", "[", "[1", "[1 2]", "{1}", "{1:}", "{1:2", "'", "'a", "'\\", "'\\x4'", "'\\q'", "print(1)",
+    "1 2", ")", "(,)", "[,]", "__import__('os')", "1+1", "[" * 17 + "]" * 17, "[" * 5000, "{[]:1}",
+    "'\\UFFFFFFFF'", "nope", "-", "1e", "\0", "[1,,2]", "b'a'"):
+  store(s)
+  assert kui.load(T, "other") == "other", s
+assert kui.load(FOLDER + "missing") is None and kui.load(FOLDER, 3) == 3
+kui.save(T, [5])
+for v in (print, [print], {1: {2}}, b"x", 1j): raises(lambda: kui.save(T, v), ValueError)
+assert kui.load(T) == [5]
+# Random damage never crashes
+good = repr({"a": [1, -2.5, None, True], (1, 2): "caff\u00e8\n'\"\\", 3: ({}, [])})
+for i in range(5000):
+  s = list(good)
+  for _ in range(random.randrange(1, 4)): s[random.randrange(len(s))] = random.choice("[](){}'\",:\\x1. ")
+  store("".join(s[:random.randrange(len(s) + 1)]))
+  kui.load(T)
+kui.delete(T)
+raises(lambda: kui.delete(T), OSError)
+raises(lambda: kui.save("/nowhere/x", 1), OSError)
+
+# Folders
+for f in ("b.txt", "A.TXT", "c.py", "sub/d.txt", ".hidden"): kui.save(FOLDER + f, f)
+assert kui.files(FOLDER) == ["sub/", "A.TXT", "b.txt", "c.py"]
+assert kui.files(FOLDER, ".txt") == ["sub/", "A.TXT", "b.txt"]
+assert kui.files(FOLDER, (".py", ".TXT")) == ["sub/", "A.TXT", "b.txt", "c.py"]
+raises(lambda: kui.files(FOLDER + "missing"), OSError)
+choose = lambda: kui.choose_file(FOLDER[:-1], ".txt")
+assert answer([KEY_EXIT], choose) is None
+assert answer([KEY_DOWN, KEY_DOWN, KEY_EXE], choose) == FOLDER + "A.TXT"
+assert answer([KEY_DOWN, KEY_EXE, KEY_DOWN, KEY_EXE], choose) == FOLDER + "sub/d.txt"
+assert answer([KEY_DOWN, KEY_EXE, KEY_EXE, KEY_UP, KEY_EXE], choose) == FOLDER + "b.txt"
+assert answer([KEY_EXE] * 30 + [KEY_LEFT, KEY_EXIT], lambda: kui.choose_file(FOLDER)) is None
+for a in (("x",), ("",), (1,), ("/nowhere",)): raises(lambda: kui.choose_file(*a))
+# A new file: adds the ending, asks before replacing, and refuses some letters
+new = lambda n, e=".txt": lambda: kui.new_file("Name?", FOLDER + n, e)
+assert answer([KEY_LOG, KEY_EXE], new("")) == FOLDER + "B.txt"
+assert answer([KEY_EXE], new("n.TXT")) == FOLDER + "n.TXT"
+assert answer([KEY_EXIT], new("n")) is None and answer([KEY_EXE], lambda: kui.new_file("?")) is None
+assert answer([KEY_EXE, KEY_F1], new("b")) == FOLDER + "b.txt"
+assert answer([KEY_EXE, KEY_F6, KEY_LOG, KEY_EXE], new("b")) == FOLDER + "bB.txt"
+assert answer([KEY_EXE, KEY_EXIT, KEY_DEL, KEY_EXE], new("z?")) == FOLDER + "z.txt"
+
+# The example: paint, save, clear, open, set up, and the settings are kept
+os.chdir(FOLDER)
+def sketch(keys):
+  sys.modules.pop("sketch", None)
+  kui_pc.keys = keys
+  import sketch
+  assert kui_pc.keys == [] and kui._blocks() == 0, kui_pc.keys
+  return sketch
+s = sketch([KEY_EXE, KEY_RIGHT, KEY_EXE, KEY_F2, KEY_LOG, KEY_EXE, KEY_EXIT, KEY_F4, KEY_F3,
+  KEY_F3, KEY_EXIT, KEY_EXE, KEY_EXIT, KEY_F6, KEY_EXIT, KEY_F1])
+assert s.picture == {(6, 5): 2} and kui.load("B.pic") == {(5, 5): 0, (6, 5): 0}
+assert sketch([KEY_EXIT]).settings["color"] == "Green"
+kui.delete("sketch.set")
+kui.delete("B.pic")
+print("files ok")
+
 # Wrong arguments raise errors and leave nothing behind
 for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),
     lambda: kui.fkeys("1234567"), lambda: kui.status([1]), lambda: kui.title(3),
@@ -452,6 +538,8 @@ for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),
     lambda: kui.form("x", [("a", 1, (str,))], {1: 1}), lambda: kui.form("x", []),
     lambda: kui.pick("x", 1), lambda: kui.pick(1, []), lambda: kui.pick("x", [], None, 1),
     lambda: kui.ask("x", bool), lambda: kui.ask("x", ("a", "b")), lambda: kui.ask(1),
+    lambda: kui.text(1, 2, 3), lambda: kui.text(1, 2, "x", 0, 3), lambda: kui.rect(1, 2, 3, 4),
+    lambda: kui.files(1),
     lambda: kui.ask("x", int, "x" * 300), lambda: kui.progress("x")):
   try: bad()
   except (ValueError, TypeError): pass

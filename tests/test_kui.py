@@ -55,6 +55,13 @@ def deeper():
   kui.run()
 deeper()
 
+# A file: write, find, read and delete it
+VALUE = {"a": [1, -2.5, None, True], (1, 2): "caff\u00e8\n'\"", 3: ()}
+kui.save("/kuitest.txt", VALUE)
+files = "kuitest.txt" in kui.files("/", ".TXT") and kui.load("/kuitest.txt") == VALUE
+kui.delete("/kuitest.txt")
+files = files and "kuitest.txt" not in kui.files("/") and kui.load("/kuitest.txt", 5) == 5
+
 # Memory, after drawing everything many times
 # A leak would lose some every time
 lost = 1000000
@@ -66,7 +73,7 @@ for i in range(3):
   gc.collect()
   lost = min(lost, free - gc.mem_free())
 
-ok = not wrong and len(levels) == 7 and not kui._blocks() and lost < 32 and 0.45 < timer < 0.7
+ok = not wrong and files and len(levels) == 7 and not kui._blocks() and lost < 32 and 0.45 < timer < 0.7
 kui.status(("Test",))
 kui.line(0, "Screens     :%d of %d right" % (len(EXPECTED) - len(wrong), len(EXPECTED)))
 kui.line(1, "Memory      :%d kB, %d lost" % (used // 1024, max(lost, 0)))
@@ -74,7 +81,7 @@ kui.line(2, "Loading     :%d ms" % (load * 1000))
 kui.line(3, "Drawing     :%d ms, form %d ms" % (drawing * 1000, form * 1000))
 kui.line(4, "Showing     :%d ms" % (showing * 1000))
 kui.line(5, "Timer       :%d ms, should be 500" % (timer * 1000))
-kui.line(6, "all passed" if ok else "FAILED %s" % wrong, False,
+kui.line(6, "all passed" if ok else "FAILED %s, files %s" % (wrong, files), False,
   0x0480 if ok else 0xf800)
 kui.fkeys(("", "", "", "", "", "EXIT"))
 kui.show()
