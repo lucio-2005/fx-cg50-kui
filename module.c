@@ -109,6 +109,41 @@ static mp_obj_t formula(size_t n_args, mp_obj_t const *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(formula_obj, 3, 4, formula);
 
+/*** Free drawing ***/
+
+/* text(x, y, text, color=BLACK, size=2, align=0) -> width: draw text anywhere.
+   The size goes from 0 to 2, and align is 0 for left, 1 for center and 2 for
+   right. */
+static mp_obj_t text(size_t n_args, mp_obj_t const *args)
+{
+    int x = get_int(args[0]), y = get_int(args[1]);
+    char const *str = mp_obj_str_get_str(args[2]);
+    int color = n_args > 3 ? get_int(args[3]) : BLACK;
+    int size = n_args > 4 ? get_int(args[4]) : UI_LARGE;
+    int align = n_args > 5 ? get_int(args[5]) : 0;
+
+    if(size < 0 || size > 2 || align < 0 || align > 2)
+        mp_raise_ValueError(MP_ERROR_TEXT("size and align must be from 0 to 2"));
+    port_draw();
+    /* These are positions on the whole screen, like for formulas */
+    ui_text(size, x - UI_X, y - UI_Y, align, color, str);
+    return mp_obj_new_int(ui_text_width(size, str));
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(text_obj, 3, 6, text);
+
+/* rect(x1, y1, x2, y2, color): filled rectangle, including both corners */
+static mp_obj_t rect(size_t n_args, mp_obj_t const *args)
+{
+    int v[5];
+    (void)n_args;
+    for(int i = 0; i < 5; i++)
+        v[i] = get_int(args[i]);
+    port_draw();
+    draw_rect(v[0], v[1], v[2], v[3], v[4]);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(rect_obj, 5, 5, rect);
+
 /*** Icon menu ***/
 
 static void icon_formula(int cx, int cy, void const *str)
@@ -203,12 +238,17 @@ void screen_open(void const *values, size_t size)
     ui_open(s);
 }
 
+int screen_wait(void const *values, size_t size)
+{
+    screen_open(values, size);
+    return !testing && ui_wait(ui_top()->id);
+}
+
 int window_wait(void const *values, size_t size)
 {
     screen_open(values, size);
-    unsigned int id = ui_top()->id;
     ui_top()->window = 1;
-    return !testing && ui_wait(id);
+    return !testing && ui_wait(ui_top()->id);
 }
 
 /* Function for one of the F-keys, or None. Sets the label, "" for none. */
@@ -475,6 +515,7 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw,
     memory_init();
     form_init();
     dialog_init();
+    files_init();
     TeX_use_builtin_font();
     TeX_intf_pixel(draw_pixel);
     TeX_intf_line(draw_line);
@@ -484,6 +525,8 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw,
     mp_store_global(MP_QSTR_fkeys, MP_OBJ_FROM_PTR(&fkeys_obj));
     mp_store_global(MP_QSTR_line, MP_OBJ_FROM_PTR(&line_obj));
     mp_store_global(MP_QSTR_scrollbar, MP_OBJ_FROM_PTR(&scrollbar_obj));
+    mp_store_global(MP_QSTR_text, MP_OBJ_FROM_PTR(&text_obj));
+    mp_store_global(MP_QSTR_rect, MP_OBJ_FROM_PTR(&rect_obj));
     mp_store_global(MP_QSTR_formula, MP_OBJ_FROM_PTR(&formula_obj));
     mp_store_global(MP_QSTR_icons, MP_OBJ_FROM_PTR(&icons_obj));
     mp_store_global(MP_QSTR_screen, MP_OBJ_FROM_PTR(&screen_obj));

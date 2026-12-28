@@ -54,6 +54,15 @@ enum {
     PORT_KEY_1 = 0x21, PORT_KEY_2, PORT_KEY_3,
 };
 
+/* Read the names in a folder. Call port_folder_next() until it returns NULL, with
+   nothing in between that raises an exception, and then port_folder_close().
+   port_folder_open() returns 0 if there's no such folder. */
+int port_folder_open(char const *path);
+char const *port_folder_next(int *is_folder);
+void port_folder_close(void);
+/* Delete a file. Returns 0 if it isn't possible. */
+int port_delete(char const *path);
+
 /* Memory from the Python heap, which stays there until it's freed. These return
    NULL if there isn't enough, and the new memory is full of zeros. */
 void *port_calloc(size_t count, size_t size);

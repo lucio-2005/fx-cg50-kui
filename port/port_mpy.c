@@ -59,3 +59,30 @@ uint32_t port_ms(void)
     /* There are 128 ticks in a second */
     return api->rtc_ticks() * 125 / 16;
 }
+
+static DIR *folder;
+
+int port_folder_open(char const *path)
+{
+    folder = api->opendir(path);
+    return folder != NULL;
+}
+
+char const *port_folder_next(int *is_folder)
+{
+    struct dirent *entry = api->readdir(folder);
+    if(!entry)
+        return NULL;
+    *is_folder = entry->d_type == DT_DIR;
+    return entry->d_name;
+}
+
+void port_folder_close(void)
+{
+    api->closedir(folder);
+}
+
+int port_delete(char const *path)
+{
+    return api->unlink(path) == 0;
+}

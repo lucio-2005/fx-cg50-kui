@@ -25,5 +25,5 @@ int ui_edit_start(ui_edit_t *e, char const *text, int len, int kind);
 int ui_edit_key(ui_edit_t *e, int key);
 /* The end of the text that fits in [letters], with the cursor */
 void ui_edit_draw(ui_edit_t const *e, int x, int y, int letters);
-/* SHIFT and ALPHA at the left of the title, F-keys and table of symbols */
+/* SHIFT and ALPHA at the right of the title, F-keys and table of symbols */
 void ui_edit_extras(ui_edit_t const *e);

@@ -39,6 +39,17 @@ void screen_timer(ui_screen_t *base);
 /* Open a window and wait until it's answered. Returns 1 if it was; read its
    result from ui_top() and then close it. */
 int window_wait(void const *values, size_t size);
+/* The same for a whole screen */
+int screen_wait(void const *values, size_t size);
+
+/* A list, in dialog.c */
+typedef struct {
+    py_screen_t py;
+    mp_obj_t title, items, chosen;
+    int first;
+} pick_t;
+void pick_draw(ui_screen_t *base);
+int pick_key(ui_screen_t *base, int key);
 
 /* Python's types */
 extern mp_obj_t type_str, type_int;
@@ -47,6 +58,7 @@ static inline int is_type(mp_obj_t obj, mp_obj_t type)
     return MP_OBJ_FROM_PTR(mp_obj_get_type(obj)) == type;
 }
 
-/* Add the functions of form.c and dialog.c, when the module is imported */
+/* Add the functions of form.c, dialog.c and files.c, when the module is imported */
 void form_init(void);
 void dialog_init(void);
+void files_init(void);

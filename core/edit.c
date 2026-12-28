@@ -181,9 +181,10 @@ void ui_edit_extras(ui_edit_t const *e)
     if(e->shift || e->alpha)
     {
         int full = !e->shift && e->alpha == 2;
-        ui_box(4, 3, 19, 18, BLACK);
-        if(!full) ui_box(6, 5, 17, 16, WHITE);
-        ui_text(UI_SMALL, 8, 6, 0, full ? WHITE : BLACK, tag);
+        ui_box(362, 0, 383, 20, WHITE);
+        ui_box(364, 3, 379, 18, BLACK);
+        if(!full) ui_box(366, 5, 377, 16, WHITE);
+        ui_text(UI_SMALL, 368, 6, 0, full ? WHITE : BLACK, tag);
     }
 
     if(!e->symbols) return;

@@ -7,12 +7,6 @@ static mp_obj_t cancel;
 
 /*** Lists ***/
 
-typedef struct {
-    py_screen_t py;
-    mp_obj_t title, items, chosen;
-    int first;
-} pick_t;
-
 /* Number of items, which are a list of strings or a tuple (number, function).
    If [i] is one of them, *text is its text. This can call the app's function. */
 static int get_item(mp_obj_t obj, int i, mp_obj_t *text)
@@ -32,7 +26,7 @@ static int get_item(mp_obj_t obj, int i, mp_obj_t *text)
     return n;
 }
 
-static void pick_draw(ui_screen_t *base)
+void pick_draw(ui_screen_t *base)
 {
     pick_t *s = (pick_t *)base;
     unsigned int id = base->id;
@@ -68,7 +62,7 @@ static void pick_draw(ui_screen_t *base)
     fkeys_draw(s->py.fkeys);
 }
 
-static int pick_key(ui_screen_t *base, int key)
+int pick_key(ui_screen_t *base, int key)
 {
     pick_t *s = (pick_t *)base;
     mp_obj_t text;

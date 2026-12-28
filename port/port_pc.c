@@ -1,5 +1,7 @@
 /* kui on a computer, for tests. The Python module in tests/pc/kui_pc.py gets
    the pictures and gives the keys. */
+#include <dirent.h>
+#include <unistd.h>
 #include "py/dynruntime.h"
 #include <string.h>
 #include "port/port.h"
@@ -51,4 +53,31 @@ int port_wait(int ms, int typing)
 uint32_t port_ms(void)
 {
     return mp_obj_get_int(call("ms", 0, NULL));
+}
+
+static DIR *folder;
+
+int port_folder_open(char const *path)
+{
+    folder = opendir(path);
+    return folder != NULL;
+}
+
+char const *port_folder_next(int *is_folder)
+{
+    struct dirent *entry = readdir(folder);
+    if(!entry)
+        return NULL;
+    *is_folder = entry->d_type == DT_DIR;
+    return entry->d_name;
+}
+
+void port_folder_close(void)
+{
+    closedir(folder);
+}
+
+int port_delete(char const *path)
+{
+    return unlink(path) == 0;
 }
