@@ -23,6 +23,9 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   kui_pc.keys = [KEY_EXE, KEY_DEL, KEY_F6, KEY_EXE, KEY_EXE, KEY_UP, KEY_UP, KEY_EXE,
     KEY_EXIT, KEY_EXIT]
   import form
+  kui_pc.keys = [KEY_EXE, KEY_F1, KEY_1, KEY_EXE, KEY_F2, KEY_F1, KEY_EXIT, KEY_DOWN,
+    KEY_DOWN, KEY_EXE] + [0] * 60 + [KEY_EXIT, KEY_EXIT, KEY_EXIT]
+  import list as example
   sys.exit()
 
 from expected import EXPECTED
@@ -304,6 +307,135 @@ for i in range(100):
   while kui._blocks(): kui.back()
 print("forms ok")
 
+# Lists
+def pick(items, keys, chosen=None, fkeys=()):
+  kui.pick("L", items, chosen, fkeys)
+  for k in keys.split(): scenes.press(k); kui._draw()
+  i = kui.selected()
+  kui.back()
+  return i
+for n in (1, 2, 6, 7, 8, 50):
+  for items in (["x"] * n, (n, str)):
+    assert pick(items, "DOWN") == 1 % n and pick(items, "UP") == n - 1
+    assert pick(items, "DOWN " * n) == 0 and pick(items, "UP " * n) == 0
+    assert pick(items, "RIGHT") == min(7, n - 1)
+    assert pick(items, "RIGHT " * n) == n - 1 and pick(items, "UP " + "LEFT " * n) == 0
+assert pick([], "DOWN UP LEFT RIGHT EXE") == 0
+assert pick((-5, str), "DOWN EXE") == 0
+assert pick((10 ** 7, str), "UP") == 9999998
+chosen = []
+pick(list("abc"), "DOWN EXE UP EXE", chosen.append)
+assert chosen == [1, 0]
+# Lists that change while they're open
+items = list("abcdefghij")
+pick(items, "UP EXE EXE EXE", lambda i: items.pop())
+assert len(items) == 7
+pick(items, "F1 DOWN EXE F1", None, (("X", items.clear),))
+pick(["a"], "", None, (("X", kui.back),))
+def closes(i): kui.back(); return "x"
+kui.pick("L", (5, closes))
+kui._draw()
+assert kui._blocks() == 0
+kui.pick("L", ["a"], closes)
+scenes.press("EXE")
+assert kui._blocks() == 0
+
+# Windows: the answers
+def answer(keys, f):
+  kui_pc.keys = list(keys)
+  r = f()
+  assert kui_pc.keys == [] and kui._blocks() == 0, kui_pc.keys
+  return r
+yes = lambda: kui.confirm("Sure?")
+assert answer([KEY_F1], yes) is True and answer([KEY_F6], yes) is False
+assert answer([KEY_EXIT], yes) is False and answer([KEY_EXE, 0, -1, KEY_F1], yes) is True
+assert answer([KEY_F1, KEY_EXE], lambda: kui.message(12)) is None
+assert answer([KEY_LOG, KEY_EXE], lambda: kui.ask("?")) == "B"
+assert answer([KEY_EXE], lambda: kui.ask("?")) == ""
+assert answer([KEY_EXIT], lambda: kui.ask("?", str, "x")) is None
+assert answer([KEY_1, KEY_EXE], lambda: kui.ask("?", int, 4)) == 41
+assert answer([KEY_NEG, KEY_EXE, KEY_EXE, KEY_2, KEY_EXE], lambda: kui.ask("?", int)) == -2
+assert answer([KEY_1, KEY_DOT, KEY_EXE], lambda: kui.ask("?", float)) == 1.0
+assert answer([KEY_1, KEY_EXE], lambda: kui.ask("?", (str, len))) == 1
+assert answer([KEY_F6, KEY_EXE, KEY_F6, KEY_EXIT, KEY_EXE], lambda: kui.ask("?")) == "!"
+# Closed by the app's own function, which can also open other windows
+assert answer([KEY_1, KEY_EXE], lambda: kui.ask("?", (str, closes))) is None
+def nested(s): return int(s) if kui.confirm(s) else kui.ask("Again", (str, nested))
+assert answer([KEY_1, KEY_EXE, KEY_F6, KEY_2, KEY_EXE, KEY_F1],
+  lambda: kui.ask("?", (str, nested))) == 2
+# From a screen: it stays, and is drawn below the window
+assert test([KEY_UP, KEY_F1, KEY_EXIT], lambda: kui.screen(shot("x"),
+  lambda k: log.append(kui.confirm("?")) if k == KEY_UP else None)) == ["x", "x",
+  True, "x"], log
+def quit(k):
+  if k == KEY_EXIT: return not kui.confirm("Quit?")
+kui_pc.keys = [KEY_EXIT, KEY_F6, KEY_EXIT, KEY_F1]
+kui.screen(shot("x"), quit)
+kui.run()
+assert kui_pc.keys == [] and kui._blocks() == 0
+# A form's types can use windows too
+values = {"v": 1}
+kui.form("F", (("V", "v", (str, nested)),), values)
+kui_pc.keys = [KEY_5, KEY_EXE, KEY_F1, KEY_EXIT]
+kui.run()
+assert values["v"] == 5 and kui._blocks() == 0
+# AC/ON leaves the window open; it can still be closed later
+kui_pc.keys = [None]
+raises(yes, KeyboardInterrupt)
+kui_pc.keys = [KEY_F1]
+kui.run()
+assert kui._blocks() == 0
+# Too many
+for i in range(8): kui.screen(shot("x"))
+for f in (yes, lambda: kui.message("x"), lambda: kui.ask("x")): raises(f, RuntimeError)
+for i in range(8): kui.back()
+
+# Progress: at most 5 pictures each second, but always the first and the last
+def work():
+  for i in range(101):
+    kui.progress(i, "Work")
+    kui_pc.clock += 10
+kui_pc.clock = 100000
+kui_pc.keys = [0] * 101
+before = kui_pc.shown
+work()
+assert 5 <= kui_pc.shown - before <= 12, kui_pc.shown - before
+kui_pc.keys = [0, 0, KEY_UP, 0, KEY_EXIT]
+raises(work, kui.Cancel)
+assert kui_pc.keys == []
+kui_pc.keys = [0, None]
+raises(work, KeyboardInterrupt)
+kui_pc.keys = [0] * 4
+for p in (-1, 1000, 0): kui.progress(p)
+kui.progress(5, "x" * 300)
+assert not issubclass(kui.Cancel, KeyboardInterrupt)
+
+# Random keys on the example, and in random windows
+for i in range(100):
+  kui_pc.keys = [random.choice(ALL + [KEY_EXIT, KEY_EXE, KEY_F1, KEY_DOWN]) for _ in range(500)] + [None]
+  gc.threshold(500 if i % 2 else 20000)
+  sys.modules.pop("list", None)
+  try: import list as example
+  except (KeyboardInterrupt, IndexError): pass
+  while kui._blocks(): kui.back()
+gc.threshold(20000)
+
+# The example with SPICE: a run, a mistake, and cancelling
+class spice:
+  def run(text, progress):
+    assert "r1 in out 1.0k" in text
+    for i in range(3): progress(i, "Transient")
+    if kui_pc.clock % 2: raise RuntimeError("no convergence")
+    return [{"time": [i / 1000 for i in range(9)], "v(out)": [i / 2 for i in range(9)]}]
+sys.modules["spice"] = spice
+for clock, keys in ((0, [KEY_EXIT, KEY_EXIT]), (1, [KEY_EXE, KEY_EXIT])):
+  kui_pc.clock = clock + 1000
+  kui_pc.keys = [KEY_UP, KEY_EXE] + ([KEY_EXIT] if clock > 5 else [0, 0, 0]) + keys
+  sys.modules.pop("kuispice", None)
+  import kuispice
+  assert kui_pc.keys == [] and kui._blocks() == 0
+print("lists and windows ok")
+
 # Wrong arguments raise errors and leave nothing behind
 for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),
     lambda: kui.fkeys("1234567"), lambda: kui.status([1]), lambda: kui.title(3),
@@ -317,7 +449,10 @@ for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),
     lambda: kui.form("x", [("a",)], {}), lambda: kui.form("x", [("a", 1, 2)], {}),
     lambda: kui.form("x", [("a", 1, ())], {}), lambda: kui.form("x", [(1, 1)], {}),
     lambda: kui.form("x", [("a", 1, ("a", 1))], {}), lambda: kui.form("x", 1, {}),
-    lambda: kui.form("x", [("a", 1, (str,))], {1: 1}), lambda: kui.form("x", [])):
+    lambda: kui.form("x", [("a", 1, (str,))], {1: 1}), lambda: kui.form("x", []),
+    lambda: kui.pick("x", 1), lambda: kui.pick(1, []), lambda: kui.pick("x", [], None, 1),
+    lambda: kui.ask("x", bool), lambda: kui.ask("x", ("a", "b")), lambda: kui.ask(1),
+    lambda: kui.ask("x", int, "x" * 300), lambda: kui.progress("x")):
   try: bad()
   except (ValueError, TypeError): pass
   else: raise AssertionError("no error")
@@ -331,21 +466,37 @@ import test_kui
 assert test_kui.ok and kui_pc.keys == [], (test_kui.wrong, test_kui.lost, test_kui.timer)
 print("calculator test ok")
 
-# Running out of memory in the middle of a formula
-gc.threshold(-1)
-hog = []
-try:
-  while True: hog.append(bytearray(4096))
-except MemoryError: pass
-try:
-  while True: hog.append(bytearray(64))
-except MemoryError: pass
-failed = 0
-for n in range(200):
-  if hog: hog.pop()
-  try: kui.formula(0, 0, first.PAGES[n % 3][0][1])
-  except MemoryError: failed += 1
-hog = None
+# A matrix that is too large is cut
+for s in ("&", r"\\"):
+  try: kui.formula(0, 0, r"\begin{matrix}" + s * 40000 + r"\end{matrix}")
+  except MemoryError: pass
 assert kui._blocks() == 0
-print("low memory ok")
+
+# Running out of memory: the first request fails, then the second one, and so on
+import _kui
+def open_all():
+  kui.formula(0, 0, s)
+  kui.menu("M", (("A", 0, "x^2", None),))
+  kui.pick("L", ["a", "b"])
+  kui.form("F", scenes.FIELDS, {"t": 1})
+  kui.ask(s)
+  kui._draw()
+kui._test(True)
+failed = 0
+for s in [f for p in scenes.PAGES for _, f in p] + list(scenes.MISTAKES):
+  n = 1
+  while True:
+    _kui.no_memory(n)
+    try: open_all()
+    except MemoryError: failed += 1
+    done = _kui.no_memory(0) > 0
+    while kui._blocks():
+      before = kui._blocks()
+      kui.back()
+      assert kui._blocks() < before, "lost memory: %s, request %d" % (s, n)
+    if done: break
+    n += 1
+kui._test(False)
+assert failed > 300, failed
+print("low memory ok:", failed, "failures")
 print("all passed")

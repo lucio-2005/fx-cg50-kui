@@ -75,4 +75,36 @@ FORMS = [form(k) for k in ("", "DOWN DOWN", "DOWN DOWN DOWN RIGHT RIGHT",
   # Typing: ALPHA locked, SHIFT, small letters, table of symbols
   "EXE LOG F5 LOG", "1 SHIFT", "EXE F6 RIGHT DOWN", "UP UP UP UP EXE SHIFT LEFT",
   "UP UP UP UP RIGHT", "DOWN NEG NEG EXE", "UP", "DOWN DOWN DOWN DOWN")]
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS
+
+def pick(items, keys):
+  def draw():
+    kui.pick("LIST", items, None, (("ADD", press), None, (">MENU", kui.back)))
+    # The page only follows the keys when it's drawn
+    for k in keys.split(): press(k); kui._draw()
+    kui._draw()
+    kui.back()
+  return draw
+
+# Windows over a screen, without waiting for an answer
+def window(open, keys=""):
+  def draw():
+    kui._test(True)
+    kui.pick("LIST", ["Item %d" % i for i in range(9)], None, (("ADD", press),))
+    open()
+    press(keys)
+    kui._draw()
+    kui.back()
+    kui.back()
+    kui._test(False)
+  return draw
+
+LONG = "This message is longer than one line, so it's split at the spaces."
+LISTS = [pick([], ""), pick(["Row", "caff\u00e8", "x" * 50] * 4, "DOWN DOWN RIGHT"),
+  pick((1000000, lambda i: "Item %d" % i), "UP LEFT UP"), pick(["a", 2.5, None], "UP")]
+WINDOWS = [window(f, k) for f, k in ((lambda: kui.message("Short"), ""),
+  (lambda: kui.message(LONG), ""), (lambda: kui.message("a\n\n" + "b" * 200), ""),
+  (lambda: kui.confirm("Delete this?\nItem 3"), ""),
+  (lambda: kui.ask("Name?"), "LOG F5 LOG"), (lambda: kui.ask("How many?", int, 12), "3"),
+  (lambda: kui.ask("Value?", float), "NEG NEG EXE"),
+  (lambda: kui.ask("Name?", str, "x" * 60), "F6 DOWN"))]
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS
