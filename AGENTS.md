@@ -33,7 +33,9 @@ Only functions in these files and in `port/libc.c` exist.
 - The processor has no FPU. Prefer integers to floats.
 - The interface looks like CASIO's applications and uses Terminus Bold everywhere. Positions are in the 384×216 area of `core/ui.h`.
 - PythonExtra+ opens a program by importing it, so `__name__` is never `"__main__"`. Examples call `main()` directly.
+- PythonExtra+ doesn't have all of MicroPython: there's no `os`, `json` or `sys.platform`, for example. The tests on a computer don't notice this, so check `ports/sh/mpconfigport.h`.
 - C can't catch Python exceptions. Where that's needed, there are small functions in Python inside `form.c`, `dialog.c` and `files.c`.
+- Writing files wears out the flash memory. Never write in a loop, a timer or after each key; write once at the end, and only if something changed.
 - Don't use JustUI or copy code from cgkit.
 - New third-party code goes in `THIRD-PARTY.md`.
 - Make separate commits with clear names.

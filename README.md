@@ -121,7 +121,7 @@ except kui.Cancel: print("Cancelled")
 settings = kui.load("app.set", {"grid": True})
 ```
 
-The file is text that looks like Python, but `load` never runs it as code. For other text files, use Python's `open`.
+Writing a file is slow and wears out the calculator's flash memory, so save settings when the program ends and not after each change. `save` doesn't write anything if the file already has the same value. The file is text that looks like Python, but `load` never runs it as code. For other text files, use Python's `open`.
 
 ### Drawing
 

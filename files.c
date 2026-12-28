@@ -347,6 +347,11 @@ void files_init(void)
         " try:read(s)\n"
         " except ValueError:raise ValueError('only numbers, text, lists and "
             "dictionaries can be saved')\n"
+        /* Writing wears out the flash memory, so don't write the same again */
+        " try:\n"
+        "  with open(p) as f:\n"
+        "   if f.read()==s:return\n"
+        " except (OSError,ValueError):pass\n"
         " with open(p,'w') as f:f.write(s)\n"
         "def load(p,v=None):\n"
         " try:\n"
