@@ -473,6 +473,18 @@ assert kui.load(FOLDER + "missing") is None and kui.load(FOLDER, 3) == 3
 kui.save(T, [5])
 for v in (print, [print], {1: {2}}, b"x", 1j): raises(lambda: kui.save(T, v), ValueError)
 assert kui.load(T) == [5]
+# The same value isn't written again.
+import builtins
+real_open, modes = builtins.open, []
+def spy(path, mode="r"):
+  modes.append(mode)
+  return real_open(path, mode)
+builtins.open = spy
+for v, m in (([5], ["r"]), ([6], ["r", "w"]), ([6], ["r"])):
+  modes.clear()
+  kui.save(T, v)
+  assert modes == m, (v, modes)
+builtins.open = real_open
 # Random damage never crashes
 good = repr({"a": [1, -2.5, None, True], (1, 2): "caff\u00e8\n'\"\\", 3: ({}, [])})
 for i in range(5000):
@@ -518,6 +530,11 @@ s = sketch([KEY_EXE, KEY_RIGHT, KEY_EXE, KEY_F2, KEY_LOG, KEY_EXE, KEY_EXIT, KEY
   KEY_F3, KEY_EXIT, KEY_EXE, KEY_EXIT, KEY_F6, KEY_EXIT, KEY_F1])
 assert s.picture == {(6, 5): 2} and kui.load("B.pic") == {(5, 5): 0, (6, 5): 0}
 assert sketch([KEY_EXIT]).settings["color"] == "Green"
+# AC/ON also keeps them, and nothing is written without changes
+raises(lambda: sketch([KEY_F3, KEY_F2, None]), KeyboardInterrupt)
+while kui._blocks(): kui.back()
+assert kui.load("sketch.set")["color"] == "Red"
+kui.save("sketch.set", {"color": "Red", "grid": True, "x": 1})
 kui.delete("sketch.set")
 kui.delete("B.pic")
 print("files ok")
