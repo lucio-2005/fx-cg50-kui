@@ -114,11 +114,13 @@ typedef struct {
     mp_obj_t ends, result;
 } chooser_t;
 
-/* What's in a folder, which starts and ends with "/". "../" is the first one. */
-static mp_obj_t get_files(mp_obj_t folder, mp_obj_t ends)
+/* What's in a folder, which starts and ends with "/". "../" is the first one. If
+   the folder can't be read, it's empty when [open] is 1, and otherwise there's
+   an exception. */
+static mp_obj_t get_files(mp_obj_t folder, mp_obj_t ends, int open)
 {
-    mp_obj_t args[2] = { folder, ends };
-    return mp_call_function_n_kw(files, 2, 0, args);
+    mp_obj_t args[3] = { folder, ends, mp_obj_new_bool(open) };
+    return mp_call_function_n_kw(files, 3, 0, args);
 }
 
 static int chooser_key(ui_screen_t *base, int key)
@@ -151,7 +153,7 @@ static int chooser_key(ui_screen_t *base, int key)
         base->done = 1;
         return 1;
     }
-    s->pick.items = get_files(path, s->ends);
+    s->pick.items = get_files(path, s->ends, 1);
     s->pick.title = path;
     s->pick.py.selected = s->pick.first = 0;
     return 1;
@@ -169,7 +171,7 @@ static mp_obj_t choose_file(size_t n_args, mp_obj_t const *args)
     char const *folder = mp_obj_str_get_data(s.pick.title, &n);
     if(folder[n - 1] != '/')
         s.pick.title = join(folder, n, "/");
-    s.pick.items = get_files(s.pick.title, s.ends);
+    s.pick.items = get_files(s.pick.title, s.ends, 0);
 
     s.pick.py.base.draw = pick_draw;
     s.pick.py.base.key = chooser_key;
@@ -416,7 +418,12 @@ void files_init(void)
             "any(n.lower().endswith(x.lower()) for x in e)]\n"
         " a.sort(key=lambda n:(n[-1]!='/',n.lower()))\n"
         " return a\n"
-        "def inside(d,e):return([] if d=='/' else['../'])+files(d,e)\n"
+        "def inside(d,e,o):\n"
+        " a=[] if d=='/' else['../']\n"
+        " try:return a+files(d,e)\n"
+        " except OSError:\n"
+        "  if o:return a\n"
+        "  raise\n"
         "def save(p,v):\n"
         " s=repr(v)\n"
         /* This raises an exception before the old file is lost */

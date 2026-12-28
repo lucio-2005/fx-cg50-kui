@@ -483,6 +483,8 @@ for f, _, _ in [i[:3] for i in os.ilistdir(FOLDER)] + [i[:3] for i in os.ilistdi
   for d in ("", "sub/"):
     try: kui.delete(FOLDER + d + f)
     except OSError: pass
+try: os.rmdir(FOLDER + "gone")
+except OSError: pass
 T = FOLDER + "value"
 for v in (None, True, False, 0, -5, 10 ** 30, 1.5, -2e-300, 1e100, "", "a'b", 'a"b', "\\n\n\r\t\x01\x7f",
     "caff\u00e8 \u4e2d \U0001f600", [], (), {}, [1], (1,), (1, 2), [[], [[]]], {"a": {"b": (1, [2])}},
@@ -542,6 +544,15 @@ assert answer([KEY_DOWN, KEY_EXE, KEY_DOWN, KEY_EXE], choose) == FOLDER + "sub/d
 assert answer([KEY_DOWN, KEY_EXE, KEY_EXE, KEY_UP, KEY_EXE], choose) == FOLDER + "b.txt"
 assert answer([KEY_EXE] * 30 + [KEY_LEFT, KEY_EXIT], lambda: kui.choose_file(FOLDER)) is None
 for a in (("x",), (1,), ("/nowhere",)): raises(lambda: kui.choose_file(*a))
+# A folder that disappears looks empty
+os.mkdir(FOLDER + "gone")
+class Keys:
+  left = [KEY_DOWN, KEY_EXE, KEY_EXE, KEY_EXIT]
+  def pop(self, i):
+    if len(self.left) == 3: os.rmdir(FOLDER + "gone")
+    return self.left.pop(i)
+kui_pc.keys = Keys()
+assert choose() is None and Keys.left == [] and kui._blocks() == 0
 # A new file: adds the ending, asks before replacing, and refuses some letters
 new = lambda n, e=".txt": lambda: kui.new_file("Name?", FOLDER + n, e)
 assert answer([KEY_LOG, KEY_EXE], new("")) == FOLDER + "B.txt"
@@ -608,12 +619,12 @@ def flash(keys):
 choose = [KEY_EXE, KEY_DOWN, KEY_EXE]
 errors = kui_pc.errors
 flash(choose + [KEY_EXE, KEY_F2] + [KEY_EXE, KEY_F1] * 8 + [KEY_EXIT, KEY_EXIT])
-assert kui_pc.keys == [] and kui._blocks() == 0
+assert kui_pc.keys == [] and kui._blocks() == 0 and kui_pc.errors == errors
+# These can also open the computer's own files, which may give errors
 for i in range(100):
   try: flash(choose + [random.choice(ALL + [KEY_EXE] * 9) for _ in range(200)] + [None])
   except KeyboardInterrupt: pass
   while kui._blocks(): kui.back()
-assert kui_pc.errors == errors
 
 # The programs in the README and the manual
 def programs(path):
