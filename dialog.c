@@ -1,5 +1,7 @@
 /* Lists of any length, messages, questions and progress */
 #include "module.h"
+#include "py/objexcept.h"
+#include "py/objtype.h"
 #include <string.h>
 
 /* Raises Cancel. A module can't make an exception of its own class. */
@@ -252,25 +254,52 @@ static mp_obj_t failed(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(failed_obj, failed);
 
+/* where(e) -> (file, line) of an error, in the app and not in kui, or None.
+   sys.print_exception() can't be used, as PythonExtra+ always sends it to the
+   shell. */
+static int errors;
+
+static mp_obj_t where(mp_obj_t e)
+{
+    errors++;
+    /* Exceptions of a class from the app have MicroPython's own one inside */
+    if(mp_obj_get_type(e)->flags & MP_TYPE_FLAG_INSTANCE_TYPE)
+        e = ((mp_obj_instance_t *)MP_OBJ_TO_PTR(e))->subobj[0];
+    mp_obj_exception_t *exc = MP_OBJ_TO_PTR(e);
+
+    /* Three values for each function, from the inner one to the outer one */
+    for(size_t i = 0; exc->traceback_data && i + 2 < exc->traceback_len; i += 3) {
+        mp_obj_t file = MP_OBJ_NEW_QSTR(exc->traceback_data[i]);
+        char const *name = mp_obj_str_get_str(file);
+        /* The Python code in kui is in "<string>" */
+        if(name[0] == '<')
+            continue;
+        mp_obj_t pair[2] = { file, mp_obj_new_int(exc->traceback_data[i + 1]) };
+        return mp_obj_new_tuple(2, pair);
+    }
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(where_obj, where);
+
+/* _errors() -> int: for the tests, how many errors were shown */
+static mp_obj_t get_errors(void)
+{
+    return mp_obj_new_int(errors);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(errors_obj, get_errors);
+
 void dialog_init(void)
 {
     static char const code[] =
-        "import io,sys\n"
         "class Cancel(Exception):pass\n"
         "def f():raise Cancel\n"
-        /* The error and the last line of the app where it was. The code in kui
-           is in "<string>". */
         "def error(e):\n"
         " t=type(e).__name__\n"
         " if str(e):t+=': '+str(e)\n"
-        " s=io.StringIO()\n"
-        " sys.print_exception(e,s)\n"
-        " w=''\n"
-        " for l in s.getvalue().split('\\n'):\n"
-        "  l=l.split('\"')\n"
-        "  if l[0]=='  File ' and l[1][0]!='<':"
-            "w='\\n'+l[1].split('/')[-1]+l[2].split(', in ')[0]\n"
-        " return t[:110]+w\n"
+        " t=t[:110]\n"
+        " w=where(e)\n"
+        " if w:t+='\\n%s, line %d'%(w[0].split('/')[-1],w[1])\n"
+        " return t\n"
         /* AC/ON isn't an Exception, so it always stops the program */
         "def run():\n"
         " while 1:\n"
@@ -283,6 +312,8 @@ void dialog_init(void)
     mp_obj_t dict = mp_obj_new_dict(12);
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_loop),
         MP_OBJ_FROM_PTR(&loop_obj));
+    mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_where),
+        MP_OBJ_FROM_PTR(&where_obj));
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_failed),
         MP_OBJ_FROM_PTR(&failed_obj));
     mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(MP_QSTR_message),
@@ -292,6 +323,8 @@ void dialog_init(void)
     cancel = mp_obj_subscr(dict, mp_obj_new_str("f", 1), MP_OBJ_SENTINEL);
 
     mp_store_global(MP_QSTR__cancel, cancel);
+    mp_store_global(MP_QSTR__where, MP_OBJ_FROM_PTR(&where_obj));
+    mp_store_global(MP_QSTR__errors, MP_OBJ_FROM_PTR(&errors_obj));
     mp_store_global(MP_QSTR_Cancel, mp_obj_subscr(dict,
         MP_OBJ_NEW_QSTR(MP_QSTR_Cancel), MP_OBJ_SENTINEL));
     /* run(): show the screens and wait for keys, until all of them are closed.
