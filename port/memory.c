@@ -20,6 +20,7 @@ typedef struct {
 } list_t;
 
 static list_t *list;
+static int failed;
 
 void memory_init(void)
 {
@@ -37,14 +38,23 @@ int memory_blocks(void)
     return list->count;
 }
 
+int memory_failed(void)
+{
+    int value = failed;
+    failed = 0;
+    return value;
+}
+
 void *port_calloc(size_t count, size_t size)
 {
     if(size && count > (0x7fffffff - sizeof(block_t)) / size)
         return NULL;
     /* This returns NULL if there's no memory, it doesn't raise MemoryError */
     block_t *b = m_malloc(sizeof *b + count * size);
-    if(!b)
+    if(!b) {
+        failed = 1;
         return NULL;
+    }
     memset(b, 0, sizeof *b + count * size);
 
     b->next = list->first;
@@ -62,8 +72,10 @@ void *port_realloc(void *ptr, size_t size)
     if(size > 0x7fffffff - sizeof(block_t))
         return NULL;
     block_t *b = m_realloc((block_t *)ptr - 1, sizeof *b + size);
-    if(!b)
+    if(!b) {
+        failed = 1;
         return NULL;
+    }
 
     if(b->next)
         b->next->prev = b;

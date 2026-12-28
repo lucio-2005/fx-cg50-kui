@@ -22,18 +22,20 @@
 	name ## _size = 0;		\
 }
 
-/* Extension */
-#define vector_extend(name) {				\
-	if(name ## _len >= name ## _size)		\
-		name = realloc(name, sizeof *name *	\
-			(name ## _size += 8));		\
+/* Make space for one more element, if there's memory. Check vector_full(). */
+#define vector_extend(name) {						\
+	if(name ## _len >= name ## _size && name ## _size < 32000)	\
+	{								\
+		void *larger = realloc(name,				\
+			sizeof *name * (name ## _size + 8));		\
+		if(larger)						\
+		{							\
+			name = larger;					\
+			name ## _size += 8;				\
+		}							\
+	}								\
 }
-
-/* Append */
-#define vector_append(name, value) {			\
-	vector_extend(name);				\
-	(name)[name ## _len++] = (value);		\
-}
+#define vector_full(name) ((name ## _len) >= (name ## _size))
 
 /* Last elements */
 #define vector_last(name) ((name)[name ## _len - 1])

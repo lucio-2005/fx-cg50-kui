@@ -11,7 +11,7 @@ Licence: NONE
 - Crashes on empty formulas, empty or missing arguments, unknown environments
   and commands starting like `\left` (such as `\le`).
 - Memory errors with single-column matrices and more than 15 nested brackets.
-- Leaks with matrices and unfinished formulas.
+- Leaks with matrices and unfinished formulas, and crashes without enough memory.
 - Brackets around nested brackets now get the right height.
 
 ## Added

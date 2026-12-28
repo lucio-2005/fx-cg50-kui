@@ -133,7 +133,9 @@ static void matrix_add_separator(struct TeX_Env *env)
 	struct TeX_Env_Matrix *m = (void *)env;
 
 	/* Create a new flow at the end of the element array */
-	vector_append(m->elements, NULL);
+	vector_extend(m->elements);
+	if(vector_full(m->elements)) return;
+	m->elements[m->elements_len++] = NULL;
 
 	/* Current row length is automatically increased. Set column count */
 	int row_length = m->elements_len - m->rowstart[m->rows - 1];
@@ -144,11 +146,13 @@ static void matrix_add_break(struct TeX_Env *env)
 {
 	struct TeX_Env_Matrix *m = (void *)env;
 
-	/* First add a new flow */
-	vector_append(m->elements, NULL);
+	vector_extend(m->elements);
+	vector_extend(m->rowstart);
+	if(vector_full(m->elements) || vector_full(m->rowstart)) return;
 
-	/* Then add a row and its start index */
-	vector_append(m->rowstart, m->elements_len - 1);
+	/* Add a new flow, then a row and its start index */
+	m->elements[m->elements_len++] = NULL;
+	m->rowstart[m->rowstart_len++] = m->elements_len - 1;
 	m->rows++;
 }
 
@@ -255,10 +259,14 @@ struct TeX_Env *TeX_env_matrix(void)
 	m->colwidth = NULL;
 
 	vector_extend(m->elements);
+	vector_extend(m->rowstart);
+	if(vector_full(m->elements) || vector_full(m->rowstart))
+	{
+		matrix_free(env);
+		return NULL;
+	}
 	m->elements[0] = NULL;
 	m->elements_len = 1;
-
-	vector_extend(m->rowstart);
 	m->rowstart[0] = 0;
 	m->rowstart_len = 1;
 
