@@ -34,8 +34,14 @@ void ui_text(int font, int x, int y, int align, int color, char const *str);
 void ui_box(int x1, int y1, int x2, int y2, int color);
 /* Empty window with a border and a shadow */
 void ui_window(int x1, int y1, int x2, int y2);
-/* Message over the screen. 32 letters fit. */
+/* Window with a text of up to 5 lines with 32 letters, over the screen. The text
+   is split at spaces and at "\n". Leaves out [space] lines under it, and returns
+   where they start. */
+int ui_dialog(char const *str, int space);
+/* Dialog that ends with "Press:[EXIT]" */
 void ui_message(char const *str);
+/* Dialog with a bar, for 0 to 100, or without it if percent is negative */
+void ui_progress(int percent, char const *str);
 
 /* Clear the screen and draw the status bar with a title or with tags; [tags]
    ends with NULL */

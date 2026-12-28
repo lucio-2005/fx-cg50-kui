@@ -4,8 +4,7 @@
    list */
 static ui_screen_t *screens[UI_SCREENS];
 static int count;
-/* Changes when a screen is opened or closed */
-static unsigned int changes;
+static unsigned int last_id;
 
 int ui_full(void)
 {
@@ -14,8 +13,9 @@ int ui_full(void)
 
 void ui_open(ui_screen_t *s)
 {
+    if(!++last_id) last_id++;
+    s->id = last_id;
     screens[count++] = s;
-    changes++;
 }
 
 void ui_back(void)
@@ -23,7 +23,6 @@ void ui_back(void)
     if(!count) return;
     ui_screen_t *s = screens[--count];
     screens[count] = NULL;
-    changes++;
     port_free(s);
     /* The time under another screen doesn't count */
     if(count) screens[count - 1]->last = port_ms();
@@ -51,39 +50,59 @@ static int remaining(ui_screen_t *s)
     return passed >= (uint32_t)s->period ? 0 : s->period - (int)passed;
 }
 
-unsigned int ui_changes(void)
+int ui_exists(unsigned int id)
 {
-    return changes;
+    for(int i = 0; i < count; i++)
+        if(screens[i]->id == id) return 1;
+    return 0;
+}
+
+static int on_top(unsigned int id)
+{
+    return count && screens[count - 1]->id == id;
 }
 
 int ui_draw(void)
 {
-    unsigned int before = changes;
-    ui_screen_t *s = ui_top();
+    unsigned int id = ui_top()->id;
+    int i = count - 1;
+    while(i && screens[i]->window) i--;
     port_draw();
     draw_rect(0, 0, SCREEN_W - 1, SCREEN_H - 1, WHITE);
-    s->draw(s);
-    return changes == before;
+    for(; i < count; i++)
+    {
+        screens[i]->draw(screens[i]);
+        if(!on_top(id)) return 0;
+    }
+    return 1;
 }
 
 int ui_key(int key)
 {
-    unsigned int before = changes;
     ui_screen_t *s = ui_top();
+    unsigned int id = s->id;
     if(s->key(s, key)) return 1;
     /* [s] may not exist any more */
-    if(changes != before) return 1;
+    if(!on_top(id)) return 1;
     if(key != PORT_KEY_EXIT) return 0;
     ui_back();
     return 1;
 }
 
-void ui_run(void)
+int ui_wait(unsigned int id)
 {
     int redraw = 1, had_key = 0;
-    while(count)
+    while(count && (!id || ui_exists(id)))
     {
         ui_screen_t *s = ui_top();
+        if(s->done)
+        {
+            if(s->id == id) return 1;
+            /* Nobody waits for it any more, because of an exception */
+            ui_back();
+            redraw = 1;
+            continue;
+        }
 
         if(redraw)
         {
@@ -107,6 +126,12 @@ void ui_run(void)
         }
         else if(key != PORT_REDRAW) redraw = ui_key(key);
     }
+    return 0;
+}
+
+void ui_run(void)
+{
+    ui_wait(0);
 }
 
 int ui_icon_key(int selected, int count, int key, int *open)

@@ -129,6 +129,7 @@ void ui_scrollbar(int first, int shown, int total)
     if(first < 0) first = 0;
     if(first > total - shown) first = total - shown;
     int h = area * shown / total;
+    if(h < 8) h = 8;
     int y = UI_TOP + (area - h) * first / (total - shown);
     ui_box(379, y, 383, y + h, BLACK);
     ui_box(380, y + 1, 380, y + h - 1, RGB(13, 25, 31));
@@ -189,16 +190,65 @@ void ui_window(int x1, int y1, int x2, int y2)
     ui_box(x1 + 2, y1 + 2, x2 - 2, y2 - 2, WHITE);
 }
 
+/* Copy the next line of up to 32 letters, and return what comes after it */
+static char const *next_line(char const *str, char line[33])
+{
+    char const *end = str, *space = NULL;
+    int n = 0;
+    for(; *end && *end != '\n'; end++)
+    {
+        if(inside(*end)) continue;
+        if(*end == ' ') space = end;
+        if(n++ == 32) break;
+    }
+    /* Too long: split at the last space, if there's one */
+    if(*end && *end != '\n' && space) end = space;
+    n = 0;
+    for(; str < end; str++)
+        if(!inside(*str) && n < 32) line[n++] = *str;
+    line[n] = 0;
+    while(*end == ' ') end++;
+    return *end == '\n' ? end + 1 : end;
+}
+
+int ui_dialog(char const *str, int space)
+{
+    char line[33];
+    int lines = 0;
+    char const *s = str;
+    do s = next_line(s, line), lines++; while(*s && lines < 5);
+
+    int h = 24 * (lines + space) + 12, y = (UI_H - h) / 2;
+    /* The F-keys of the screen below don't work */
+    draw_rect(0, UI_Y + 192, SCREEN_W - 1, SCREEN_H - 1, WHITE);
+    ui_window(18, y, 365, y + h);
+    y += 12;
+    for(s = str; lines; lines--, y += 24)
+    {
+        s = next_line(s, line);
+        ui_text(UI_LARGE, UI_W / 2, y, 1, BLACK, line);
+    }
+    return y;
+}
+
 void ui_message(char const *str)
 {
-    char part[33];
-    int n = 0;
-    for(; *str && n < 32; str++)
-        if(!inside(*str)) part[n++] = *str;
-    part[n] = 0;
-    ui_window(18, 68, 365, 139);
-    ui_text(UI_LARGE, 192, 84, 1, BLACK, part);
-    ui_text(UI_LARGE, 192, 112, 1, BLACK, "Press:[EXIT]");
+    int y = ui_dialog(str, 1);
+    ui_text(UI_LARGE, UI_W / 2, y, 1, BLACK, "Press:[EXIT]");
+}
+
+void ui_progress(int percent, char const *str)
+{
+    int y = ui_dialog(str, percent < 0 ? 1 : 2);
+    if(percent > 100) percent = 100;
+    if(percent >= 0)
+    {
+        ui_box(40, y - 2, 343, y + 15, BLACK);
+        ui_box(42, y, 341, y + 13, WHITE);
+        if(percent) ui_box(42, y, 41 + 3 * percent, y + 13, RGB(5, 21, 31));
+        y += 24;
+    }
+    ui_text(UI_LARGE, UI_W / 2, y, 1, BLACK, "Cancel:[EXIT]");
 }
 
 /* ---- icon menu ---- */

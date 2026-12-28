@@ -15,7 +15,15 @@ static inline int get_int(mp_obj_t obj)
 typedef struct {
     ui_screen_t base;
     mp_obj_t draw, key, fkeys, timer;
+    /* Row, icon or field, for selected() */
+    int selected;
 } py_screen_t;
+
+/* Call a Python function with one value */
+static inline mp_obj_t call1(mp_obj_t function, mp_obj_t arg)
+{
+    return mp_call_function_n_kw(function, 1, 0, &arg);
+}
 
 /* Open a screen, by copying a structure that starts with py_screen_t. Raises an
    exception if it isn't possible. */
@@ -28,6 +36,17 @@ int fkeys_key(mp_obj_t fkeys, int key);
 /* The function of ui_screen_t that calls the one of py_screen_t */
 void screen_timer(ui_screen_t *base);
 
-/* Prepare the forms, when the module is imported */
+/* Open a window and wait until it's answered. Returns 1 if it was; read its
+   result from ui_top() and then close it. */
+int window_wait(void const *values, size_t size);
+
+/* Python's types */
+extern mp_obj_t type_str, type_int;
+static inline int is_type(mp_obj_t obj, mp_obj_t type)
+{
+    return MP_OBJ_FROM_PTR(mp_obj_get_type(obj)) == type;
+}
+
+/* Add the functions of form.c and dialog.c, when the module is imported */
 void form_init(void);
-extern mp_obj_fun_builtin_var_t const form_obj;
+void dialog_init(void);

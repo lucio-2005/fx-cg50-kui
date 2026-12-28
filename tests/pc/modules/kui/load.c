@@ -12,7 +12,24 @@ static mp_obj_t load(mp_obj_t dict)
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(load_obj, load);
 
+/* no_memory(n): the n-th request for memory from now fails. Returns how many
+   were still missing from the last time. */
+static int until_failure;
+
+int test_no_memory(void)
+{
+    return until_failure > 0 && --until_failure == 0;
+}
+static mp_obj_t no_memory(mp_obj_t n)
+{
+    int left = until_failure;
+    until_failure = mp_obj_get_int(n);
+    return mp_obj_new_int(left);
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(no_memory_obj, no_memory);
+
 static mp_rom_map_elem_t const table[] = {
+    { MP_ROM_QSTR(MP_QSTR_no_memory), MP_ROM_PTR(&no_memory_obj) },
     { MP_ROM_QSTR(MP_QSTR_load), MP_ROM_PTR(&load_obj) },
 };
 static MP_DEFINE_CONST_DICT(globals, table);

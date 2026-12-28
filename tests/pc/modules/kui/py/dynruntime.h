@@ -14,9 +14,13 @@
 #undef mp_obj_get_int
 #define mp_obj_get_int(o) ((mp_uint_t)(mp_obj_get_int)(o))
 
+/* For the tests: 1 if this request for memory should fail */
+int test_no_memory(void);
+
 /* These don't raise MemoryError in native modules */
-#define m_malloc(size)       gc_alloc(size, 0)
-#define m_realloc(ptr, size) gc_realloc(ptr, size, true)
+#define m_malloc(size)       (test_no_memory() ? NULL : gc_alloc(size, 0))
+#define m_realloc(ptr, size) (test_no_memory() ? NULL : \
+    gc_realloc(ptr, size, true))
 #define m_free(ptr)          gc_free(ptr)
 
 #undef mp_store_global

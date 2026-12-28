@@ -16,6 +16,12 @@ typedef struct ui_screen
     uint32_t last;
     /* 1 to get SHIFT and ALPHA as keys */
     int typing;
+    /* 1 for a window: the screen below is still visible */
+    int window;
+    /* A window sets this to 1 to be closed after a key */
+    int done;
+    /* Different for every screen, and never 0. Set by ui_open(). */
+    unsigned int id;
 } ui_screen_t;
 
 /* These functions of a screen can open and close screens, also their own. They
@@ -31,12 +37,12 @@ void ui_back(void);
 /* The screen on top, or NULL */
 ui_screen_t *ui_top(void);
 void ui_timer(ui_screen_t *s, int period);
-/* This number changes when a screen is opened or closed. If it's the same after
-   calling a function from outside, the screen still exists. */
-unsigned int ui_changes(void);
+/* 1 if a screen is still open. Check it after calling a function from outside,
+   with the id from before. */
+int ui_exists(unsigned int id);
 
-/* Draw the screen on top, without showing it. Returns 0 if drawing it opened or
-   closed a screen. */
+/* Draw the screen on top, and the ones below if it's a window, without showing
+   it. Returns 0 if there's a different screen on top after that. */
 int ui_draw(void);
 /* Send a key to the screen on top. Returns 0 if it did nothing. */
 int ui_key(int key);
@@ -44,6 +50,10 @@ int ui_key(int key);
 /* Draw, wait for keys and timers and send them to the screen on top, until all
    screens are closed */
 void ui_run(void);
+/* The same, until the window with this id is done or closed. It can be called by
+   a screen's functions. Returns 1 if the window is done; read its result and
+   then close it. */
+int ui_wait(unsigned int id);
 
 /* Icon that is selected in a menu of [count] after pressing a key. Sets *open
    to 1 if the key opens it. Returns -1 if the key does nothing. */
