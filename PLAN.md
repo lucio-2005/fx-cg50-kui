@@ -131,12 +131,11 @@ Target: about 60 kB for `kui.mpy`, with fonts and formulas.
 - [x] Progress with cancel, usable directly as the progress function of
       `spice.run()`
 
-**1d. Files and drawing area** (written and tested on a computer, not yet on the
-calculator)
-- [ ] File picker, load, save, settings kept between runs
-- [ ] Free drawing area that receives its own keys
+**1d. Files and drawing area**
+- [x] File picker, load, save, settings kept between runs
+- [x] Free drawing area that receives its own keys
 
-**1e. Python side**
+**1e. Python side** (written and tested on a computer, not yet on the calculator)
 - [ ] Every feature above available from a script
 - [ ] Python errors appear in a dialog; AC/ON always stops the script
 - [ ] Short manual with examples

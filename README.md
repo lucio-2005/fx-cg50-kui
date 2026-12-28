@@ -18,6 +18,8 @@ It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0
 
 ## Using it
 
+To learn it step by step, see [Making an app with kui](docs/manual.md).
+
 ```python
 import kui
 
@@ -44,7 +46,7 @@ Screens open on top of each other, up to 8. The one on top is visible and gets t
 | `kui.screen(draw, key=None, fkeys=())` | Opens a screen. `draw()` draws it with the functions below, starting from an empty screen. `fkeys` has `(label, function)` or `None` for F1 to F6. `key(code)` gets all other keys, with the same codes as in `gint`, such as `gint.KEY_UP` |
 | `kui.back()` | Closes the screen on top |
 | `kui.timer(ms, function)` | Calls a function regularly while the screen on top is visible. 0 stops it |
-| `kui.run()` | Shows the screens and waits for keys, until all of them are closed. Call it once, at the end |
+| `kui.run()` | Shows the screens and waits for keys, until all of them are closed. Call it once, at the end. Errors appear in a message with their line, and the program goes on |
 
 The screen is drawn again after each of these functions is called. If `key()` gets EXIT, it can return `True` to stay on the screen.
 
@@ -93,7 +95,7 @@ These appear over the screen and wait for an answer. They also work without `kui
 | `kui.message(text)` | Shows a message, until EXIT or EXE |
 | `kui.confirm(text)` | Asks a question. Returns `True` for F1, or `False` for F6 and EXIT |
 | `kui.ask(text, type=str, value=None)` | Asks for a text or number, starting with `value`. It has the same types as forms, except `bool` and lists. Returns `None` for EXIT |
-| `kui.progress(percent, text="")` | Shows a bar from 0 to 100, or only the text for -1. It returns immediately, so call it often. If EXIT was pressed, it raises `kui.Cancel` |
+| `kui.progress(percent, text="")` | Shows a bar from 0 to 100, or only the text for -1. It returns immediately, so call it often. If EXIT was pressed, it raises `kui.Cancel`. Without `try`, this goes back to the screen |
 
 Texts can have up to 5 lines of 32 letters. They're split at spaces and at `\n`.
 
@@ -106,13 +108,15 @@ except kui.Cancel: print("Cancelled")
 
 ### Files
 
+A name without `/` at the start is in the folder of the program that uses it, so each program keeps its files next to it. `/name` is in the calculator's top folder.
+
 | Function | What it does |
 |-|-|
 | `kui.choose_file(folder="/", ends="")` | Lets the user choose a file, and returns its path or `None`. With `ends=".txt"`, or a list of endings, only these files appear |
 | `kui.new_file(text, name="", ends="")` | Asks for the name of a new file, and returns its path or `None`. It adds the ending, and asks before replacing a file |
 | `kui.save(path, value)` | Saves numbers, text, lists, tuples, dictionaries, `True`, `False` and `None` |
 | `kui.load(path, value=None)` | Loads them. If the file is missing or damaged, it returns `value` |
-| `kui.files(folder, ends="")` | List of the files in a folder. Folders are first and end with `/` |
+| `kui.files(folder="", ends="")` | List of the files in a folder. Folders are first and end with `/` |
 | `kui.delete(path)` | Deletes a file |
 
 `save` and `load` are useful for settings, as in [`examples/sketch.py`](examples/sketch.py):
@@ -121,7 +125,7 @@ except kui.Cancel: print("Cancelled")
 settings = kui.load("app.set", {"grid": True})
 ```
 
-Writing a file is slow and wears out the calculator's flash memory, so save settings when the program ends and not after each change. `save` doesn't write anything if the file already has the same value. The file is text that looks like Python, but `load` never runs it as code. For other text files, use Python's `open`.
+Writing a file is slow and wears out the calculator's flash memory, so save settings when the program ends and not after each change. `save` doesn't write anything if the file already has the same value. The file is text that looks like Python, but `load` never runs it as code. For other text files, use Python's `open`, but note that its paths always start from the top folder.
 
 ### Drawing
 
@@ -131,7 +135,7 @@ Writing a file is slow and wears out the calculator's flash memory, so save sett
 | `kui.status(tags)` | Clears the screen and draws up to 8 tags in the status bar |
 | `kui.line(row, text, selected=False, color=0)` | Text in one of the rows, from 0 to 6. 38 letters fit |
 | `kui.scrollbar(first, total)` | Scroll bar for a list of `total` rows that starts at `first` |
-| `kui.formula(x, y, text, color=0)` | Draws a formula, and returns its width and height |
+| `kui.formula(x, y, text, color=0, align=0)` | Draws a formula, and returns its width and height. `align` is 0 for left, 1 for center and 2 for right |
 | `kui.text(x, y, text, color=0, size=2, align=0)` | Text anywhere, and returns its width. The size goes from 0 to 2, and `align` is 0 for left, 1 for center and 2 for right |
 | `kui.rect(x1, y1, x2, y2, color)` | Filled rectangle |
 
