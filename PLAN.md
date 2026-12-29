@@ -195,6 +195,7 @@ Written and tested on a computer, not yet on the calculator.
       they're typed, with the same space everywhere
 - [ ] Fields grow when a formula needs more space, and scroll if it's too large
 - [ ] The prefix is next to the unit, and F5 and F6 change it
+- [ ] Roots with any index, and a list of physical constants
 
 ## Stage 4: matrix
 

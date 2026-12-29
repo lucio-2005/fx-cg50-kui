@@ -91,7 +91,8 @@ kui.form("RC FILTER", (
 `kui.number(unit="", digits=4)` is a type for fields and `kui.ask`. It shows values such as `4.7kohm`, and you can type:
 
 - the prefix with F5 and F6, which go down and up through p, n, u, m, none, k, M and G. It's next to the unit, and it's for the whole field
-- formulas with the calculator's keys, which look like in its own applications: fractions, powers, roots, `×10` with an exponent, `e` with an exponent, π, `sin`, `cos`, `tan`, `log`, `ln` and the functions over them. Angles are in radians, or in degrees with `sin(30deg)`
+- formulas with the calculator's keys, which look like in its own applications: fractions, powers, roots with any index, `×10` with an exponent, `e` with an exponent, π, `sin`, `cos`, `tan`, `log`, `ln` and the functions over them. Angles are in radians, or in degrees with `sin(30deg)`
+- constants from a list, with F1 or OPTN: 27 of them, such as ε₀, μ₀ and the Boltzmann constant, with [CODATA 2022](https://physics.nist.gov/cuu/Constants) values in SI units
 
 The arrows go through all parts of a formula, and up and down also change between the parts of a fraction. The field grows when a formula needs more space. DEL goes into a structure before deleting what's in it, and deletes the structure when it's empty. Up to 6 structures can be inside of each other.
 
@@ -105,7 +106,7 @@ A product without a sign goes first, so `1÷2π` is `1÷(2π)`.
 
 **Finding any value:** with `find=function` in `kui.form`, F1 marks a number as the unknown. From then on, `function(key)` calculates it after each change of the others. See [`examples/rcfilter.py`](examples/rcfilter.py).
 
-`kui.evaluate(text)` calculates a text such as `1/(2*pi*sqrt(4.7k))`, `10<45` or `2^3`, and `kui.si(value, digits=4, unit="", short=False)` writes a number with a prefix, such as `"3.142kV"`. `short` leaves out zeros at the end.
+`kui.evaluate(text)` calculates a text such as `1/(2*pi*sqrt(4.7k))`, `10<45`, `2^3` or `3root(8)`, and `kui.si(value, digits=4, unit="", short=False)` writes a number with a prefix, such as `"3.142kV"`. `short` leaves out zeros at the end.
 
 ### Lists
 
