@@ -1,5 +1,5 @@
 # Copy kui.mpy, scenes.py, expected.py and this file to the
-# calculator, then open this one. It takes about 30 seconds. EXIT: quit
+# calculator, then open this one. It takes about 20 seconds. EXIT: quit
 import gc
 import time
 gc.collect()
@@ -23,10 +23,11 @@ for i, draw in enumerate(scenes.SCENES):
 # Speed
 def measure(draw):
   t = time.monotonic()
-  for i in range(20): draw()
-  return (time.monotonic() - t) / 20
+  for i in range(8): draw()
+  return (time.monotonic() - t) / 8
 drawing = measure(scenes.formulas(scenes.PAGES[2]))
 form = measure(scenes.FORMS[0])
+number = measure(lambda: kui.evaluate("1/(2*pi*sqrt(4.7k))"))
 # A graph with 2 curves of 1000 points: all of it, and only with another cursor
 from array import array
 from gint import KEY_LEFT, KEY_F2
@@ -86,8 +87,7 @@ lost = 1000000
 for i in range(3):
   gc.collect()
   free = gc.mem_free()
-  for j in range(3):
-    for draw in scenes.SCENES: draw()
+  for draw in scenes.SCENES: draw()
   gc.collect()
   lost = min(lost, free - gc.mem_free())
 
@@ -100,8 +100,8 @@ kui.line(3, "Drawing     :%d, form %d, show %d ms" % (drawing * 1000, form * 100
   showing * 1000))
 kui.line(4, "Graph       :%d, move %d, smith %d ms" % (curves * 1000,
   cursor * 1000, smith * 1000))
-kui.line(5, "Timer       :%d ms, stack %d + %d" % (timer * 1000, levels[0],
-  (levels[-1] - levels[0]) // 5))
+kui.line(5, "Timer       :%d, stack %d, sum %d ms" % (timer * 1000,
+  (levels[-1] - levels[0]) // 5, number * 1000))
 kui.line(6, "all passed" if ok else "FAILED %s, files %s" % (wrong, files), False,
   0x0480 if ok else 0xf800)
 kui.fkeys(("", "", "", "", "", "EXIT"))

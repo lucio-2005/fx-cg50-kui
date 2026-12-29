@@ -44,6 +44,8 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   for i in range(4): kui_pc.keys += [KEY_EXE, KEY_EXIT, KEY_DOWN]
   kui_pc.keys += [KEY_EXIT]
   import charts
+  kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_DOT, KEY_2, KEY_F2, KEY_EXE, KEY_EXIT]
+  import rcfilter
   kui.delete(sketch.__file__.replace("sketch.py", "sketch.set"))
   sys.exit()
 
@@ -723,6 +725,141 @@ for i in range(40):
   while kui._blocks(): kui.back()
 gc.threshold(20000)
 print("graphs ok")
+
+# Numbers with prefixes and calculations
+E = kui.evaluate
+for s, v in (("4.7k", 4700.0), ("4k7", 4700.0), ("100n", 1e-7), ("100nF", 1e-7), ("2*pi*50", 2 * math.pi * 50),
+    ("sqrt(2)", math.sqrt(2)), ("-2^2", -4), ("2^-1", .5), ("2^3^2", 512), ("2^-1*3", 1.5), ("1/2pi", 1 / 2 / math.pi),
+    ("2(3+4)", 14), ("(1)(2)(3)", 6), ("10-4-3", 3), ("100/10/5", 2), ("1e3k", 1e6), ("1.5e-3", .0015), ("2E3", 2000),
+    ("5V", 5), ("50Hz", 50), ("3Mohm", 3e6), ("1m", .001), ("1M", 1e6), ("33P", 33e-12), ("10N", 1e-8), ("22K", 22000),
+    ("3+4j", 3 + 4j), ("3+j4", 3 + 4j), ("3-4i", 3 - 4j), ("j", 1j), ("1/j50", -.02j), ("5mj", .005j), ("2e", 2 * math.e),
+    ("sin(30deg)", .5), ("abs(3+4j)", 5), ("log(1000)", 3), ("ln(e)", 1), ("10^(2)", 100), ("--3", 3), ("+3", 3),
+    ("2 * ( 3 )", 6), (".5", .5), ("5.", 5), ("SQRT(4)", 2), ("sqrt (4)", 2), ("sqrt(-4)", 2j), ("1.2k+j340 ohm", 1200 + 340j),
+    ("exp(0)", 1), ("2sqrt(4)", 4), ("tan(45deg)", 1), ("-3k", -3000), ("1<90", 1j),
+    ("5+5<180", -10), ("2*(1<90)", 2j), ("exp(pi*j)", -1), ("4k7ohm", 4700), ("pi2", 2 * math.pi), ("(3)2", 6)):
+  r = E(s)
+  assert abs(r - v) <= 1e-12 * (1 + abs(v)), (s, r, v)
+# Exactly the same as Python reads it
+for s, v in (("0.1u", 1e-7), ("4.7n", 4.7e-9), ("2.2k", 2200.0), ("6.8p", 6.8e-12), ("33.2M", 33.2e6)): assert E(s) == v, s
+for s in ("", " ", "+", "1+", "*2", "(1", "1)", "()", "sin", "sin 3", "foo", "5q", "1..2", ".", "1/0", "1e999", "0^-1",
+    "ln(0)", "asin(2)", "2<j", "3,4", "sin()", "1 2 +", "((((((((((", ")" * 50, "9^9^9", "4\u00e8", "10%", "sqrt(", "1kk", "1 2", "4.7k5", "(2)k", "sqrt(4)k", "1V2"):
+  raises(lambda: E(s), Exception)
+assert E("(" * 120 + "1" + ")" * 120) == 1 and E("-" * 250 + "1") == 1 and E("2^" * 3 + "1") == 16
+assert E("5Nm", "Nm") == 5 and E("5kNm", "Nm") == 5000
+
+# Random calculations, compared with Python
+def expression(depth):
+  k = random.randrange(8) if depth else 0
+  if k < 2:
+    e = random.randrange(-12, 10)
+    m = "%d.%03d" % (random.randrange(1, 1000), random.randrange(1000))
+    p = random.randrange(7)
+    return (m + "pnumkMG"[p], "%se%d" % (m, (-12, -9, -6, -3, 3, 6, 9)[p])) if k else (m, m)
+  a, b = expression(depth - 1), expression(depth - 1)
+  if k == 7: return "sqrt(%s)" % a[0], "abs(%s)**.5" % a[1]
+  if k == 6: return "(-%s)" % a[0], "(-%s)" % a[1]
+  c = "+-*/"[k - 2]
+  return "(%s%s%s)" % (a[0], c, b[0]), "(%s%s%s)" % (a[1], c, b[1])
+different = 0
+for i in range(4000):
+  a, b = expression(4)
+  try: want = eval(b)
+  except (ZeroDivisionError, OverflowError): continue
+  try: got = E(a)
+  except ValueError: continue
+  if "sqrt" in a: got, want = abs(got), abs(want)
+  if abs(got - want) > 1e-9 * abs(want): different += "sqrt" not in a
+assert different == 0, different
+# Any text gives a number or a normal error
+for i in range(20000):
+  s = "".join(random.choice("0123456789.+-*/^<()  jkmunpMeE sinqrtlogabxpVFH") for _ in range(random.randrange(1, 14)))
+  try: E(s)
+  except (ValueError, ZeroDivisionError, OverflowError, TypeError): pass
+
+# Texts, and back
+show, read, _ = kui.number("ohm")
+for v, s in ((4700, "4.7kohm"), (0, "0ohm"), (1e-9, "1nohm"), (-1234.56, "-1.235kohm"), (1e30, "1e30ohm")):
+  assert show(v) == s and abs(read(s) - v) <= 1e-3 * abs(v), (v, show(v))
+raises(lambda: read("3+4j"), ValueError)
+assert read("(1+j)*(1-j)") == 2
+for polar in (False, True):
+  show, read, _ = kui.phasor("ohm", 5, polar)
+  for v in (0, 1, -1, 1j, -1j, 3 + 4j, -1200 + 340j, 1e-9 - 5e-9j, 1e6 + 1j):
+    assert abs(read(show(v)) - v) <= 1e-3 * abs(v), (polar, v, show(v))
+assert [kui.phasor("V")[0](v) for v in (3 - 4j, 1200 + 340j, 2, -5j)] == ["3-j4 V", "1200+j340 V", "2 V", "-j5 V"]
+assert kui.phasor("V", polar=True)[0](3 + 4j) == "5<53.13 V", kui.phasor("V", polar=True)[0](3 + 4j)
+for i in range(3000):
+  v = random.choice((1, -1)) * random.randrange(1000, 10000) * 10.0 ** random.randrange(-17, 14)
+  show, read, _ = kui.number(random.choice(("V", "", "Hz", "dB")))
+  assert abs(read(show(v)) - v) <= 1e-13 * abs(v), (v, show(v))
+
+# Typing them in a form
+log = []
+num = kui.number("ohm")
+assert type_in(num, 0, "4 DOT 7 F5 EXE") == 4700 and type_in(num, 0, "1 0 0 F2 EXE") == 1e-7
+assert type_in(num, 0, "SHIFT SQUARE 1 6 RIGHTP EXE") == 4 and type_in(num, 0, "3 SQUARE EXE") == 9
+assert type_in(num, 0, "2 SHIFT EXP EXE") == 2 * math.pi and type_in(num, 0, "LOG 1 0 0 RIGHTP EXE") == 2
+assert type_in(num, 0, "2 ALPHA FRAC EXE") == 2e9 and type_in(num, 0, "1 EXP NEG 3 EXE") == .001
+assert type_in(num, 7, "1 LEFTP EXE EXIT EXIT") == 7 and type_in(num, 7, "3 SHIFT 0 EXE EXIT EXIT") == 7
+z = type_in(kui.phasor("V"), 0, "1 0 SHIFT XOT 9 0 EXE")
+assert abs(z - 10j) < 1e-12
+assert type_in(kui.phasor("V"), 0, "3 SUB SHIFT 0 4 EXE") == 3 - 4j
+# Confirming without a change keeps all digits, and doesn't call the app
+assert type_in(num, 1234.56789, "EXE EXE") == 1234.56789 and log == []
+assert type_in(float, 1 / 3, "EXE EXE") == 1 / 3
+kui_pc.keys = [KEY_EXE]
+assert kui.ask("R?", num, 1234.56789) == 1234.56789
+kui_pc.keys = [KEY_4, KEY_F5, KEY_7, KEY_EXE]
+assert kui.ask("R?", num) == 4700
+
+# The unknown follows the others, until it's typed
+ohm = {"v": 10.0, "r": 5.0, "i": 0.0}
+def find(k):
+  if k == "i": return ohm["v"] / ohm["r"]
+  if k == "v": return ohm["r"] * ohm["i"]
+  raise ValueError("no")
+seen = []
+kui.form("O", [(k, k, num) for k in "vri"] + [("p", lambda: ohm["v"] * ohm["i"], num), ("t", "t", str)], ohm,
+  seen.append, (("X", seen.clear),), find=find)
+scenes.press("DOWN DOWN F1")
+assert ohm["i"] == 2
+scenes.press("UP 2 EXE")
+assert ohm["i"] == 5 and seen == ["r"], (ohm, seen)
+scenes.press("UP 0 EXE EXIT")          # divided by 0: a message, and the value stays
+assert ohm["i"] == 5
+scenes.press("4 EXE")
+scenes.press("7 EXE UP 1 EXE")
+kui._draw()
+scenes.press("DOWN DOWN DOWN EXE F1")
+kui._draw()
+while kui._blocks(): kui.back()
+# If one can't be found, the one before is still the unknown
+ohm = {"v": 10.0, "r": 5.0, "i": 0.0}
+kui.form("O", [(k, k, num) for k in "vri"], ohm, find=find)
+scenes.press("DOWN DOWN F1 UP F1 EXIT 4 EXE")
+assert ohm == {"v": 10.0, "r": 4.0, "i": 2.5}, ohm
+scenes.press("EXIT")
+assert kui._blocks() == 0
+def ends(k): kui.back(); return 1
+kui.form("O", [("a", "a", int)], {}, find=ends)
+scenes.press("F1")
+assert kui._blocks() == 0
+raises(lambda: kui.ask("x", kui.back), TypeError)
+errors = kui._errors()
+kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_F2, KEY_EXE, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_EXIT]
+import rcfilter
+assert kui_pc.keys == [] and kui._blocks() == 0 and kui._errors() == errors
+v = rcfilter.values
+assert v["c"] == 2e-9 and abs(v["r"] * 2 * math.pi * v["f"] * v["c"] - 1) < 1e-12
+for i in range(40):
+  kui_pc.keys = [random.choice(ALL + [KEY_EXE, KEY_DOWN, KEY_F1, KEY_1]) for _ in range(200)] + [None]
+  gc.threshold(2000 if i % 4 == 0 else 50000)
+  sys.modules.pop("rcfilter", None)
+  try: import rcfilter
+  except KeyboardInterrupt: pass
+  while kui._blocks(): kui.back()
+gc.threshold(20000)
+print("numbers ok")
 
 # Values that are kept in files
 import os

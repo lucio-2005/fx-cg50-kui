@@ -77,6 +77,27 @@ FORMS = [form(k) for k in ("", "DOWN DOWN", "DOWN DOWN DOWN RIGHT RIGHT",
   "EXE LOG F5 LOG", "1 SHIFT", "EXE F6 RIGHT DOWN", "UP UP UP UP EXE SHIFT LEFT",
   "UP UP UP UP RIGHT", "DOWN NEG NEG EXE", "UP", "DOWN DOWN DOWN DOWN")]
 
+# Numbers with units, results and an unknown
+OHM = {"v": 5.0, "r": 4700.0, "i": 0.0, "z": 3 + 4j}
+def find(key):
+  if key == "i": return OHM["v"] / OHM["r"]
+  if key == "r": return OHM["v"] / OHM["i"]
+  return OHM["r"] * OHM["i"]
+def ohm(keys):
+  def draw():
+    OHM.update({"v": 5.0, "r": 4700.0, "i": 0.0})
+    kui.form("OHM", (("V", "v", kui.number("V")), ("R", "r", kui.number("ohm")),
+      ("I", "i", kui.number("A")), ("Z", "z", kui.phasor("ohm")),
+      ("Z polar", "z", kui.phasor("ohm", polar=True)),
+      ("Power", lambda: OHM["v"] * OHM["i"], kui.number("W")),
+      ("Mistake", lambda: 1 / 0, float)), OHM, find=find)
+    press(keys)
+    kui._draw()
+    kui.back()
+  return draw
+NUMBERS = [ohm(k) for k in ("", "DOWN DOWN F1 UP 2 DOT 2 F5 EXE",
+  "SHIFT SQUARE 2 RIGHTP MUL SHIFT EXP F3", "DOWN 1 LEFTP EXE", "UP UP")]
+
 def pick(items, keys):
   def draw():
     kui.pick("LIST", items, None, (("ADD", press), None, (">MENU", kui.back)))
@@ -160,4 +181,4 @@ def free():
   kui.rect(100, 160, 90, 170, 0)
   kui.text(390, 200, "Cut at the side")
   kui.text(-20, -5, "Cut")
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS
