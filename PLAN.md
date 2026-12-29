@@ -228,6 +228,7 @@ Target: about 15 kB.
 - [ ] 16-pixel grid (24x10 cells), rotation, wires, junction dots, labels
 - [ ] Short text description, one line per part, from code or a file
 - [ ] A screen where parts can be chosen and their values changed
+- [ ] An editor to draw circuits with the arrows
 
 **Demo:** the hand-drawn circuits of `examples/spice_lab.py`.
 
@@ -235,6 +236,8 @@ Target: about 15 kB.
 overlap in the demo circuits.
 
 ## Stage 6: SPICE app
+
+Not now: for the moment, there's only the small demo in the toolbox.
 
 In Python, using `kui.mpy` and `spice.mpy`. The SPICE module stays an engine
 with no interface, so the app goes in that repository's `examples` folder.
@@ -248,7 +251,7 @@ with no interface, so the app goes in that repository's `examples` folder.
 
 ## Later
 
-- Circuit editor on the calculator that sends its netlist to SPICE
+- Making a netlist for SPICE from a circuit of the editor
 - Typing formulas in 2D, as in Casio's Math mode
 - `kui` in standalone add-ins, with a third version of the port file
 - `kui` functions for programs running in `wasm.mpy`
@@ -265,7 +268,7 @@ with no interface, so the app goes in that repository's `examples` folder.
 | ---- | ---- |
 | Python heap in PythonExtra+ | 3.3 MB |
 | Left for Python when SPICE is running with its default setting | About 1.4 MB |
-| `kui.mpy`, finished | About 160 kB |
+| `kui.mpy`, finished | About 170 kB |
 | C stack | 16 kB |
 
 ## Risks
@@ -291,5 +294,5 @@ with no interface, so the app goes in that repository's `examples` folder.
 
 ## Still to settle
 
-- [x] **Before stage 5:** is drawing circuits from code enough at first? Yes, and
-      an editor can come later
+- [x] **Before stage 5:** is drawing circuits from code enough at first? Yes, but
+      the editor came right after it

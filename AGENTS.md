@@ -3,7 +3,7 @@
 kui is an interface library for Python on the CASIO fx-CG 50 calculator (SH4 processor, 396×224 screen). It's a native MicroPython module, written in C for PythonExtra+.
 
 - `PLAN.md` has the goals, the stages and what's done. Work on one part of a stage at a time, and tick it when it works on the calculator.
-- `module.c`, `form.c`, `dialog.c`, `files.c`, `graph.c`, `eng.c`, `table.c`, `matmath.c` and `schema.c` have the functions for Python. `core` is the interface (`core/formula.c` draws formulas while they're typed), `plot` draws graphs, `circuit` draws circuits, `tex` draws formulas and `port` connects kui to the machine.
+- `module.c`, `form.c`, `dialog.c`, `files.c`, `graph.c`, `eng.c`, `table.c`, `matmath.c`, `schema.c` and `editor.c` have the functions for Python. `core` is the interface (`core/formula.c` draws formulas while they're typed), `plot` draws graphs, `circuit` draws circuits, `tex` draws formulas and `port` connects kui to the machine.
 - Build with `./build.sh` (Docker), or `make` with the fxSDK. This makes `kui.mpy`. Warnings are errors.
 - Test with `tests/pc/run.sh`, which runs kui on a computer with checks for memory errors. After changing how something looks, look at the pictures from `run.sh pictures <name>`, then run `run.sh expected`.
 - `docs/reference.md` describes every function for Python. Update it with them. `tools/pictures.py` makes the pictures of the README from the examples.

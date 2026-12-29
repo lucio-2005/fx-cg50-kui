@@ -1,6 +1,6 @@
 # kui
 
-An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made with it look like CASIO's own: menus with icons, forms, lists, tables, windows and graphs. It also draws circuits and calculates with matrices. You type fractions, roots and powers as they look on paper, and it draws formulas written in LaTeX.
+An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made with it look like CASIO's own: menus with icons, forms, lists, tables, windows and graphs. It also has an editor for circuits, and calculates with matrices. You type fractions, roots and powers as they look on paper, and it draws formulas written in LaTeX.
 
 | | |
 |:-:|:-:|
@@ -8,6 +8,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made wi
 | ![Form that calculates an inductance from the other values](docs/pictures/form.png) | ![List with a formula under it](docs/pictures/formulas.png) |
 | ![Graph of the gain and phase of a filter](docs/pictures/graph.png) | ![Smith chart of a transmission line](docs/pictures/smith.png) |
 | ![Two matrices, and their result drawn under them](docs/pictures/matrix.png) | ![Circuit where a part is selected to change its value](docs/pictures/circuit.png) |
+| ![Editor with a circuit on a grid](docs/pictures/editor.png) | ![The parts that the editor has](docs/pictures/parts.png) |
 
 **This is an early version.** Some parts haven't been tried on a calculator yet, as noted in [the plan](PLAN.md), and the functions may change.
 
@@ -50,7 +51,7 @@ The example is a demo of what kui can do, in the form of an app for electronics.
 | [Solver](examples/tbox/solver.py) | Finds any value of an equation | F1 to find a value, formulas |
 | [Line](examples/tbox/line.py) | Transmission line with a load | Complex numbers, Smith chart |
 | [Antenna](examples/tbox/antenna.py) | Dipoles of any length | Polar graph of a function |
-| [Circuit](examples/tbox/circuit.py) | An RLC circuit whose values can be changed. The simulation needs [`spice.mpy`](https://github.com/lucio-2005/fx-cg50-spice) | Drawings of circuits, work that EXIT can cancel |
+| [Circuit](examples/tbox/circuit.py) | An RLC circuit whose values can be changed, and a circuit to draw. The simulation needs [`spice.mpy`](https://github.com/lucio-2005/fx-cg50-spice) | Drawings of circuits and their editor, work that EXIT can cancel |
 | [Formulas](examples/tbox/formulas.py) | A sheet of formulas, and a quiz about them | LaTeX, a screen of your own |
 | [Stopwatch](examples/tbox/timer.py) | Time and laps | A screen that changes by itself |
 | [Sketch](examples/tbox/sketch.py) | Draws with the arrows | Free drawing, choosing and saving files |
@@ -80,7 +81,7 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 
 | File | |
 |-|-|
-| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c), [`eng.c`](eng.c), [`table.c`](table.c), [`matmath.c`](matmath.c), [`schema.c`](schema.c) | The functions for Python |
+| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c), [`eng.c`](eng.c), [`table.c`](table.c), [`matmath.c`](matmath.c), [`schema.c`](schema.c), [`editor.c`](editor.c) | The functions for Python |
 | [`core`](core) | The interface: theme, fonts and drawing |
 | [`plot`](plot) | Graphs |
 | [`circuit`](circuit) | Circuits |

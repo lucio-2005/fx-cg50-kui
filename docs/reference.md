@@ -217,6 +217,34 @@ Each line has a part: `name x,y direction options value`. Positions are on a gri
 
 Points where 3 or more lines meet get a dot, and wires that only cross don't. Names and values are placed where they don't cover anything, if there's enough space. A mistake raises `ValueError` with its line. A circuit can have up to 64 parts and 128 lines between two places.
 
+### Editor
+
+| Drawing | Parts |
+|:-:|:-:|
+| ![Editor with a circuit on a grid](pictures/editor.png) | ![The parts that the editor has](pictures/parts.png) |
+
+```python
+values = {"circuit": ""}
+kui.circuit_editor("MY CIRCUIT", values)
+```
+
+`kui.circuit_editor(title, values, key="circuit", changed=None, fkey=None)` opens a screen to draw a circuit. It changes the text in `values[key]`, which can then be used with `kui.circuit` and `kui.schematic`, or saved. `changed()` is called after each change, and `fkey` is `(label, function)` for F5.
+
+The arrows move the cursor, and what's under it is blue.
+
+| Key | |
+|-|-|
+| EXE | On a part: type its value. Somewhere else: choose a new part |
+| F1 PART | Choose a new part. Move it with the arrows, turn it with F1, mirror it with F2, change its type with F3, and put it down with EXE. Then type its value, or press EXE for none. The cursor goes to its other end |
+| F2 WIRE | Start a wire here. EXE ends it at a part or another wire, and makes a corner anywhere else. F2, EXIT or EXE again end it there |
+| F3 MOVE | Move the part. Its wires stay |
+| F4 TURN | Turn it |
+| F5 | The app's own function, or UNDO |
+| F6 | The other keys: TYPE, FLIP, NAME, DELETE and UNDO |
+| DEL | Delete the part or wire |
+
+Parts get a free name, such as `R3`. A new name must start with the same letter, as it says which part it is. UNDO goes back up to 30 changes. Comments and empty lines in a text are lost when the circuit is changed.
+
 See [`circuit.py`](../examples/tbox/circuit.py).
 
 ## Windows
