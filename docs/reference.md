@@ -43,7 +43,7 @@ kui.form("RECIPE", (
 
 EXE confirms and EXIT cancels. A field with a function instead of a key is a result, which follows the other values.
 
-In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`form.py`](../examples/form.py).
+In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`setup.py`](../examples/tbox/setup.py).
 
 ## Numbers and formulas
 
@@ -87,7 +87,7 @@ kui.form("RC FILTER", (
 
 **Results:** a field with a function instead of a key, such as the cutoff above, shows what the function returns, and is updated after each change. If there's an error in it, such as a division by zero, it shows `-`.
 
-**Finding any value:** with `find=function` in `kui.form`, F1 marks a number as the unknown. From then on, `function(key)` calculates it after each change of the others. See [`rcfilter.py`](../examples/rcfilter.py) and [`solver.py`](../examples/solver.py).
+**Finding any value:** with `find=function` in `kui.form`, F1 marks a number as the unknown. From then on, `function(key)` calculates it after each change of the others. See [`filters.py`](../examples/tbox/filters.py) and [`solver.py`](../examples/tbox/solver.py).
 
 `kui.evaluate(text)` calculates a text such as `1/(2*pi*sqrt(4.7k))`, `10<45`, `2^3` or `3root(8)`, and `kui.si(value, digits=4, unit="", short=False)` writes a number with a prefix, such as `"3.142kV"`. `short` leaves out zeros at the end.
 
@@ -116,7 +116,7 @@ These appear over the screen and wait for an answer. They also work without `kui
 
 Texts can have up to 5 lines of 32 letters. They're split at spaces and at `\n`.
 
-`progress` works directly with [SPICE](https://github.com/lucio-2005/fx-cg50-spice), as in [`kuispice.py`](../examples/kuispice.py):
+`progress` works directly with [SPICE](https://github.com/lucio-2005/fx-cg50-spice), as in [`circuit.py`](../examples/tbox/circuit.py):
 
 ```python
 try: tr, = spice.run(netlist, kui.progress)
@@ -154,7 +154,7 @@ Values that can't be drawn, such as infinity, leave a gap. For complex numbers, 
 | F3 | Choose which curves are visible |
 | F4 | Type the ends of the axes |
 
-See [`plots.py`](../examples/plots.py), and [`kuispice.py`](../examples/kuispice.py) for the results of [SPICE](https://github.com/lucio-2005/fx-cg50-spice).
+See [`filters.py`](../examples/tbox/filters.py), and [`circuit.py`](../examples/tbox/circuit.py) for the results of [SPICE](https://github.com/lucio-2005/fx-cg50-spice).
 
 ## Smith charts and polar graphs
 
@@ -169,7 +169,7 @@ At the cursor, it shows the impedance, the reflection coefficient, the SWR and t
 
 `kui.polar(title, curves, x=None, name="x", unit="", top=None)` draws complex numbers, a function of the angle in degrees, or `(angles, values)`. `top` is the value at the border.
 
-The keys are the same as for other graphs, except that `+` and `-` zoom in both directions. On the Smith chart, F3 changes between the impedance grid, the admittance grid and both, and F4 draws the circle with the same SWR as the cursor. See [`charts.py`](../examples/charts.py).
+The keys are the same as for other graphs, except that `+` and `-` zoom in both directions. On the Smith chart, F3 changes between the impedance grid, the admittance grid and both, and F4 draws the circle with the same SWR as the cursor. See [`line.py`](../examples/tbox/line.py) and [`antenna.py`](../examples/tbox/antenna.py).
 
 ## Files
 
@@ -184,7 +184,7 @@ A name without `/` at the start is in the folder of the program that uses it, so
 | `kui.files(folder="", ends="")` | List of the files in a folder. Folders are first and end with `/` |
 | `kui.delete(path)` | Deletes a file |
 
-`save` and `load` are useful for settings, as in [`sketch.py`](../examples/sketch.py):
+`save` and `load` are useful for settings, as in [`toolbox.py`](../examples/toolbox.py):
 
 ```python
 settings = kui.load("app.set", {"grid": True})
@@ -206,7 +206,7 @@ Writing a file is slow and wears out the calculator's flash memory, so save sett
 
 Positions go from (0, 0) to (395, 223), like in `gint`, and the functions of `gint` that draw also work here. Between the title and the F-keys, y goes from 28 to 195.
 
-Formulas can have fractions, roots, sums, integrals, limits, matrices, `cases`, Greek letters and accents. Unknown commands are drawn in red. Write them as `r"..."`, or Python changes the backslashes. See [`formulas.py`](../examples/formulas.py).
+Formulas can have fractions, roots, sums, integrals, limits, matrices, `cases`, Greek letters and accents. Unknown commands are drawn in red. Write them as `r"..."`, or Python changes the backslashes. See [`formulas.py`](../examples/tbox/formulas.py).
 
 ## Without screens
 

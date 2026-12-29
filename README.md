@@ -4,7 +4,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made wi
 
 | | |
 |:-:|:-:|
-| ![Menu with four coloured icons](docs/pictures/menu.png) | ![Field with a fraction and a root that are being typed](docs/pictures/typing.png) |
+| ![Menu with coloured icons](docs/pictures/menu.png) | ![Field with a fraction and a root that are being typed](docs/pictures/typing.png) |
 | ![Form that calculates an inductance from the other values](docs/pictures/form.png) | ![List with a formula under it](docs/pictures/formulas.png) |
 | ![Graph of the gain and phase of a filter](docs/pictures/graph.png) | ![Smith chart of an antenna](docs/pictures/smith.png) |
 
@@ -15,9 +15,9 @@ It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0
 ## Quick start
 
 1. Back up your calculator, as a bug in a C module can crash it.
-2. Get `kui.mpy`: open the latest run in the [**Actions** tab](https://github.com/lucio-2005/fx-cg50-kui/actions) and download it from there, which needs a GitHub account, or [build it](#building).
-3. Copy `kui.mpy` and [`first.py`](examples/first.py) to the calculator by USB, in the same folder.
-4. Open `first.py` in PythonExtra+.
+2. Open the latest run in the [**Actions** tab](https://github.com/lucio-2005/fx-cg50-kui/actions), and download `kui.mpy` and `examples` from there. This needs a GitHub account. You can also [build](#building) `kui.mpy` and take the examples from this repository.
+3. Copy `kui.mpy`, [`toolbox.py`](examples/toolbox.py) and the folder [`tbox`](examples/tbox) to the calculator by USB, all in the same place.
+4. Open `toolbox.py` in PythonExtra+.
 
 ## A small app
 
@@ -39,24 +39,24 @@ This is a complete program. The first two fields can be changed, with prefixes a
 - [**Making an app with kui**](docs/manual.md) explains it step by step.
 - [**Functions of kui**](docs/reference.md) describes everything.
 
-## Examples
+## The toolbox
 
-Each one is a single file. Copy it next to `kui.mpy`, together with the files in the last column.
+The example is an app for electronics that uses all of kui. Each tool is a short file, so it's also a place to copy from. They share the settings, and most of them can write their results in the notes.
 
-| Example | What it shows | Also needs |
+| Tool | What it does | What it shows about kui |
 |-|-|-|
-| [`first.py`](examples/first.py) | A bit of everything: **start here** | |
-| [`form.py`](examples/form.py) | Every type of field, results and buttons | |
-| [`list.py`](examples/list.py) | Lists, questions, messages and progress | |
-| [`formulas.py`](examples/formulas.py) | LaTeX, and a screen of your own | |
-| [`timer.py`](examples/timer.py) | A stopwatch: screens that change by themselves | |
-| [`plots.py`](examples/plots.py) | Graphs of functions and values, with two axes, logarithms or bars | |
-| [`charts.py`](examples/charts.py) | Smith charts and polar graphs | |
-| [`rcfilter.py`](examples/rcfilter.py) | Units, results and a Bode plot | |
-| [`solver.py`](examples/solver.py) | Equations that find any of their values | |
-| [`sketch.py`](examples/sketch.py) | Free drawing, and files | |
-| [`flash.py`](examples/flash.py) | Flashcards from a text file | [`cards.txt`](examples/cards.txt) |
-| [`kuispice.py`](examples/kuispice.py) | Circuit simulation, with a bar and graphs | [`spice.mpy`](https://github.com/lucio-2005/fx-cg50-spice) |
+| [Filter](examples/tbox/filters.py) | RC filters, their Bode plot, and what tolerances do to them | Units, results, values that follow each other, graphs, progress |
+| [Solver](examples/tbox/solver.py) | Finds any value of an equation | F1 to find a value, formulas |
+| [Line](examples/tbox/line.py) | Transmission line with a load | Complex numbers, Smith chart |
+| [Antenna](examples/tbox/antenna.py) | Dipoles of any length | Polar graph of a function |
+| [Circuit](examples/tbox/circuit.py) | Simulates an RLC circuit. It needs [`spice.mpy`](https://github.com/lucio-2005/fx-cg50-spice) | Work that EXIT can cancel |
+| [Formulas](examples/tbox/formulas.py) | A sheet of formulas, and a quiz about them | LaTeX, a screen of your own |
+| [Stopwatch](examples/tbox/timer.py) | Time and laps | A screen that changes by itself |
+| [Sketch](examples/tbox/sketch.py) | Draws with the arrows | Free drawing, choosing and saving files |
+| [Notes](examples/tbox/notes.py) | Your notes and the results of the other tools | Lists and questions |
+| [Set up](examples/tbox/setup.py) | Digits, complex numbers and more | Every type of field |
+
+[`toolbox.py`](examples/toolbox.py) is the menu, and [`shared.py`](examples/tbox/shared.py) has what the tools have in common.
 
 ## Building
 
@@ -83,7 +83,8 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 | [`plot`](plot) | Graphs |
 | [`tex`](tex) | Formulas |
 | [`port`](port) | Connection to the calculator, or to a computer for tests |
-| [`examples`](examples), [`tests`](tests) | Python programs |
+| [`examples`](examples) | The toolbox |
+| [`tests`](tests) | Tests for a computer and for the calculator |
 | [`docs`](docs) | Manual, functions and pictures |
 | [`tools`](tools) | Make the fonts and the pictures |
 | [`PLAN.md`](PLAN.md) | What's next |

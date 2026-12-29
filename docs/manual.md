@@ -108,4 +108,10 @@ The file is next to the program. `finally` also saves it if AC/ON is pressed. On
 - `kui.timer(1000, function)` calls a function every second while the screen on top is visible.
 - Windows can open other windows, but only a few inside each other: the calculator has little memory for this.
 
-The [examples](../README.md#examples) show the rest, such as files, graphs and drawing.
+## A larger app
+
+The [toolbox](../README.md#the-toolbox) in `examples` is a complete app. When yours grows, you can organize it in the same way:
+
+- `toolbox.py` has only the menu, and loads and saves the settings.
+- Each tool is a file in the folder `tbox`, with a function `open()`. It's imported when it's opened for the first time, so tools that aren't used take no memory.
+- `shared.py` has what they all use, such as the settings and the notes. The other files import it with `from tbox import shared`.
