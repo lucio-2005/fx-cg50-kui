@@ -1,14 +1,15 @@
 # kui
 
-An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made with it look like CASIO's own: menus with icons, forms, lists, windows and graphs. You type fractions, roots and powers as they look on paper, and it draws formulas written in LaTeX.
+An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made with it look like CASIO's own: menus with icons, forms, lists, tables, windows and graphs. You type fractions, roots and powers as they look on paper, and it draws formulas written in LaTeX.
 
 | | |
 |:-:|:-:|
 | ![Menu with coloured icons](docs/pictures/menu.png) | ![Field with a fraction and a root that are being typed](docs/pictures/typing.png) |
 | ![Form that calculates an inductance from the other values](docs/pictures/form.png) | ![List with a formula under it](docs/pictures/formulas.png) |
-| ![Graph of the gain and phase of a filter](docs/pictures/graph.png) | ![Smith chart of an antenna](docs/pictures/smith.png) |
+| ![Graph of the gain and phase of a filter](docs/pictures/graph.png) | ![Smith chart of a transmission line](docs/pictures/smith.png) |
+| ![Table of parts, with a type for each column](docs/pictures/table.png) | ![List of physical constants](docs/pictures/constants.png) |
 
-**This is an early version.** Tables, matrices, circuits and the rest of [the plan](PLAN.md) aren't there yet, and the functions may change.
+**This is an early version.** Circuits and the rest of [the plan](PLAN.md) aren't there yet, and the functions may change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
@@ -41,7 +42,7 @@ This is a complete program. The first two fields can be changed, with prefixes a
 
 ## The toolbox
 
-The example is an app for electronics that uses all of kui. Each tool is a short file, so it's also a place to copy from. They share the settings, and most of them can write their results in the notes.
+The example is a demo of what kui can do, in the form of an app for electronics. The tools are small on purpose: each one is a short file that shows some of the functions, and is a place to copy from. They share the settings, and some can write their results in the notes.
 
 | Tool | What it does | What it shows about kui |
 |-|-|-|
@@ -54,6 +55,7 @@ The example is an app for electronics that uses all of kui. Each tool is a short
 | [Stopwatch](examples/tbox/timer.py) | Time and laps | A screen that changes by itself |
 | [Sketch](examples/tbox/sketch.py) | Draws with the arrows | Free drawing, choosing and saving files |
 | [Notes](examples/tbox/notes.py) | Your notes and the results of the other tools | Lists and questions |
+| [Matrix](examples/tbox/matrix.py) | A linear system, and a list of parts | Tables, matrices, CSV files |
 | [Set up](examples/tbox/setup.py) | Digits, complex numbers and more | Every type of field |
 
 [`toolbox.py`](examples/toolbox.py) is the menu, and [`shared.py`](examples/tbox/shared.py) has what the tools have in common.
@@ -78,7 +80,7 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 
 | File | |
 |-|-|
-| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c), [`eng.c`](eng.c) | The functions for Python |
+| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c), [`eng.c`](eng.c), [`table.c`](table.c), [`matmath.c`](matmath.c) | The functions for Python |
 | [`core`](core) | The interface: theme, fonts and drawing |
 | [`plot`](plot) | Graphs |
 | [`tex`](tex) | Formulas |

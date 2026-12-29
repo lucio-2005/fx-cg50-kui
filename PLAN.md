@@ -199,6 +199,9 @@ Works on the calculator.
 
 ## Stage 4: matrix
 
+Written and tested on a computer, not yet on the calculator. The results match
+NumPy's.
+
 Target: about 15 kB.
 
 - [ ] **Editor:** scrolling grid, cell editing, add and remove rows and columns;

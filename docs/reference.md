@@ -2,7 +2,7 @@
 
 All the functions, by topic. To learn kui step by step, see [Making an app with kui](manual.md).
 
-[Screens](#screens) · [Forms](#forms) · [Numbers and formulas](#numbers-and-formulas) · [Lists](#lists) · [Windows](#windows) · [Graphs](#graphs) · [Smith charts and polar graphs](#smith-charts-and-polar-graphs) · [Files](#files) · [Drawing](#drawing) · [Without screens](#without-screens)
+[Screens](#screens) · [Forms](#forms) · [Numbers and formulas](#numbers-and-formulas) · [Lists](#lists) · [Tables](#tables) · [Matrices](#matrices) · [Windows](#windows) · [Graphs](#graphs) · [Smith charts and polar graphs](#smith-charts-and-polar-graphs) · [Files](#files) · [Drawing](#drawing) · [Without screens](#without-screens)
 
 ## Screens
 
@@ -101,7 +101,55 @@ For long lists, `items` can be a tuple `(number, function)`. `function(i)` retur
 kui.pick("SQUARES", (100000, lambda i: str(i * i)))
 ```
 
-`kui.selected()` returns the selected row, which is useful in the F-keys' functions. It also works for menus and forms.
+`kui.selected()` returns the selected row, which is useful in the F-keys' functions. It also works for menus and forms. For tables, it returns `(row, column)`.
+
+## Tables
+
+```python
+parts = [["Resistor", 4700, 10], ["Load", 50, 1]]
+kui.table("PARTS", parts, (("Part", str), ("Value", kui.number("ohm")), ("Count", int)), resize=True)
+
+matrix = [[2, 1], [1, -3]]
+kui.table("MATRIX", matrix, type=float, resize=True)
+```
+
+`kui.table(title, rows, columns=None, type=None, changed=None, fkeys=(), resize=False, width=0)` opens a grid that reads and changes a list of rows. Each row is also a list.
+
+- `columns` has a name for each column, or `(name, type)` or `(name, type, width)`. Without it, columns have numbers, like in a matrix.
+- `type` is for the columns that don't have their own. The types are the same as in [forms](#forms). Cells with the type `None` can't be changed.
+- `changed(row, column)` is called after each change, and `changed(None, None)` after adding or deleting rows or columns.
+- With `resize`, F1 adds and deletes rows. If there are no `columns`, F2 does the same with columns. `fkeys` can then use the other keys.
+- `width` is in letters. Without it, it depends on the type. Longer values end with three points, and the whole value of the selected cell is under the grid.
+
+| Key | |
+|-|-|
+| Arrows | Move |
+| Numbers and letters | Replace the value |
+| EXE | Change the value, then confirm and go to the next cell. It also changes `bool` and lists of strings |
+| Up and down, while typing | Confirm and move |
+
+Cells with `None` are empty. See [`matrix.py`](../examples/tbox/matrix.py).
+
+`kui.load_table(path, value=None)` reads a CSV file from a spreadsheet as a list of rows, or returns `value` if there's no such file. It finds out whether values are separated by commas, semicolons or tabs, and reads numbers with a decimal comma when there are semicolons. `kui.save_table(path, rows)` writes a CSV file with commas. Paths are the same as for [other files](#files).
+
+## Matrices
+
+A matrix is a list of rows, with real or complex numbers, and a vector is a list of numbers.
+
+| Function | Result |
+|-|-|
+| `kui.mat_add(a, b)`, `kui.mat_sub(a, b)` | Sum and difference |
+| `kui.mat_mul(a, b)` | Product of matrices. One of them can also be a number, and `b` can be a vector |
+| `kui.mat_transpose(a)` | Rows and columns exchanged |
+| `kui.mat_det(a)` | Determinant |
+| `kui.mat_inv(a)` | Inverse. Raises `ValueError` if there's none |
+| `kui.mat_solve(a, b)` | The `x` for `a * x = b`, where `b` is a vector or a matrix. Raises `ValueError` if there isn't only one |
+| `kui.mat_latex(a, digits=4)` | Text for `kui.formula`, for small matrices |
+
+```python
+x = kui.mat_solve([[2, 1], [1, -3]], [5, -8])       # [1.0, 3.0]
+kui.formula(10, 40, "x=" + kui.mat_latex(x))
+```
 
 ## Windows
 

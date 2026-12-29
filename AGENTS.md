@@ -3,11 +3,11 @@
 kui is an interface library for Python on the CASIO fx-CG 50 calculator (SH4 processor, 396×224 screen). It's a native MicroPython module, written in C for PythonExtra+.
 
 - `PLAN.md` has the goals, the stages and what's done. Work on one part of a stage at a time, and tick it when it works on the calculator.
-- `module.c`, `form.c`, `dialog.c`, `files.c`, `graph.c` and `eng.c` have the functions for Python. `core` is the interface (`core/formula.c` draws formulas while they're typed), `plot` draws graphs, `tex` draws formulas and `port` connects kui to the machine.
+- `module.c`, `form.c`, `dialog.c`, `files.c`, `graph.c`, `eng.c`, `table.c` and `matmath.c` have the functions for Python. `core` is the interface (`core/formula.c` draws formulas while they're typed), `plot` draws graphs, `tex` draws formulas and `port` connects kui to the machine.
 - Build with `./build.sh` (Docker), or `make` with the fxSDK. This makes `kui.mpy`. Warnings are errors.
 - Test with `tests/pc/run.sh`, which runs kui on a computer with checks for memory errors. After changing how something looks, look at the pictures from `run.sh pictures <name>`, then run `run.sh expected`.
 - `docs/reference.md` describes every function for Python. Update it with them. `tools/pictures.py` makes the pictures of the README from the examples.
-- `examples` is one app, the toolbox. Show new functions in one of its tools, or in a new one, and don't add separate examples.
+- `examples` is one app, the toolbox. It's only a demo of the library, not a useful application, so keep its tools short. Show new functions in one of them, or in a new one, and don't add separate examples.
 - Then ask the user to open `tests/test_kui.py` on the calculator. Don't say that something works there because it works on a computer.
 
 ## Read first
@@ -24,7 +24,7 @@ Only functions in these files and in `port/libc.c` exist.
 
 - `core` doesn't use the other folders except `port`, and knows nothing about engineering. No calculations in the interface: they belong in the app or in separate files.
 - Only `port/port_mpy.c` calls gint. Everything else uses `port/port.h`.
-- Get memory from `port_calloc()`, never from `m_malloc()`: Python would free it while it's in use. It returns `NULL` if there's none left.
+- Get memory from `port_calloc()`, not from `m_malloc()`: Python would free it while it's in use. It returns `NULL` if there's none left. Only memory that a function uses until it returns can come from `m_malloc()`, with the pointer in a local variable, as in `matmath.c`. Python then frees it after an exception too.
 - `port_getkey()` doesn't return if AC/ON is pressed, and a call to Python code can also raise an exception. Free memory and leave variables in a valid state before them.
 - Functions of a screen can close it, which frees it. After calling Python code, only use the screen if `ui_exists(id)`, with the `id` it had before, is still 1.
 - Read all arguments before drawing or allocating, as a wrong one raises an exception.

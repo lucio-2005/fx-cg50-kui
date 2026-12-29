@@ -14,6 +14,7 @@ PICTURES = {
     "graph": "1 UP UP EXE" + " LEFT" * 20,
     "smith": "3 DOWN DOWN 1 2 0 EXE DOWN DOWN DOWN EXE" + " LEFT" * 20,
     "formulas": "6",
+    "table": "XOT DOWN EXE RIGHT",
 }
 out = os.path.join(ROOT, "docs", "pictures")
 os.makedirs(out, exist_ok=True)
