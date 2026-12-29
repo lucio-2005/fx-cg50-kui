@@ -19,6 +19,8 @@ static mp_obj_t join(char const *a, size_t n, char const *b)
 
 /* Python's globals() */
 static mp_obj_t get_globals;
+/* exec(), the functions for tables, and a dictionary that Python doesn't free */
+static mp_obj_t exec, tables, kept;
 
 /* Paths that don't start with "/" are in the folder of the program that called
    kui. This looks at the caller's variables, so only use it in functions that
@@ -409,6 +411,101 @@ static mp_obj_t new_file(size_t n_args, mp_obj_t const *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(new_file_obj, 1, 3, new_file);
 
+/*** Tables ***/
+
+/* CSV files, for spreadsheets. The code is only compiled when it's needed. */
+static mp_obj_t call_table(qstr name, size_t n_args, mp_obj_t const *args)
+{
+    static char const code[] =
+        "def cell(s,c):\n"
+        " s=s.strip()\n"
+        " if not s:return None\n"
+        " if s[-1] in'0123456789.':\n"
+        "  try:return int(s)\n"
+        "  except ValueError:pass\n"
+        /* Where ; is between the values, decimals often have a comma */
+        "  try:return float(s if c==',' else s.replace(',','.'))\n"
+        "  except ValueError:pass\n"
+        " return s\n"
+        "def load_table(p,v=None):\n"
+        " try:\n"
+        "  with open(p) as f:t=f.read()\n"
+        " except (OSError,ValueError):return v\n"
+        " if t[:1]=='\\ufeff':t=t[1:]\n"
+        " l=t.replace('\\r\\n','\\n').replace('\\r','\\n').split('\\n')\n"
+        /* The first line without the texts in "" */
+        " q=t.split('\"')\n"
+        " q=''.join([q[i] for i in range(0,len(q),2)]).strip().split('\\n')[0]\n"
+        " c=';' if ';' in q else '\\t' if '\\t' in q else ','\n"
+        " a=[]\n"
+        " i=0\n"
+        " while i<len(l):\n"
+        "  s=l[i]\n"
+        "  i+=1\n"
+        "  if not s.strip():continue\n"
+        "  if '\"' not in s:\n"
+        "   a.append([cell(x,c) for x in s.split(c)])\n"
+        "   continue\n"
+        /* A text in "" can have commas, new lines and "" */
+        "  while s.count('\"')%2 and i<len(l):\n"
+        "   s+='\\n'+l[i]\n"
+        "   i+=1\n"
+        "  r=[]\n"
+        "  k=0\n"
+        "  while k<=len(s):\n"
+        "   if s[k:k+1]=='\"':\n"
+        "    e=k+1\n"
+        "    while e<len(s) and (s[e]!='\"' or s[e+1:e+2]=='\"'):e+=2 if s[e]=='\"' else 1\n"
+        "    r.append(s[k+1:e].replace('\"\"','\"'))\n"
+        "    k=s.find(c,e)\n"
+        "   else:\n"
+        "    e=s.find(c,k)\n"
+        "    r.append(cell(s[k:] if e<0 else s[k:e],c))\n"
+        "    k=e\n"
+        "   if k<0:break\n"
+        "   k+=1\n"
+        "  a.append(r)\n"
+        " return a\n"
+        "def out(v):\n"
+        " if v is None:return''\n"
+        " s=str(v)\n"
+        /* Text that looks like a number stays a text */
+        " if isinstance(v,str) and (any(c in s for c in',;\\t\\n\\r\"') or cell(s,',')!=s or cell(s,';')!=s):"
+            "s='\"'+s.replace('\"','\"\"')+'\"'\n"
+        " return s\n"
+        "def save_table(p,a):\n"
+        " s=''.join([','.join([out(v) for v in r])+'\\n' for r in a])\n"
+        " try:\n"
+        "  with open(p) as f:\n"
+        "   if f.read()==s:return\n"
+        " except (OSError,ValueError):pass\n"
+        " with open(p,'w') as f:f.write(s)\n";
+    if(!tables) {
+        mp_obj_t dict = mp_obj_new_dict(4);
+        mp_obj_t arg[2] = { mp_obj_new_str(code, sizeof code - 1), dict };
+        mp_call_function_n_kw(exec, 2, 0, arg);
+        /* Python must not free it */
+        mp_obj_dict_store(kept, MP_OBJ_NEW_QSTR(MP_QSTR__tables), dict);
+        tables = dict;
+    }
+    return call_py(mp_obj_subscr(tables, MP_OBJ_NEW_QSTR(name), MP_OBJ_SENTINEL), 0,
+        n_args, args);
+}
+
+/* load_table(path, value=None): rows of a CSV file, or value if there's none */
+static mp_obj_t load_table(size_t n_args, mp_obj_t const *args)
+{
+    return call_table(MP_QSTR_load_table, n_args, args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(load_table_obj, 1, 2, load_table);
+
+/* save_table(path, rows): save them as a CSV file */
+static mp_obj_t save_table(size_t n_args, mp_obj_t const *args)
+{
+    return call_table(MP_QSTR_save_table, n_args, args);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(save_table_obj, 2, 2, save_table);
+
 void files_init(void)
 {
     static char const code[] =
@@ -463,7 +560,9 @@ void files_init(void)
         mp_obj_dict_store(dict, MP_OBJ_NEW_QSTR(uses[i]),
             mp_load_global(uses[i]));
     mp_obj_t args[2] = { mp_obj_new_str(code, sizeof code - 1), dict };
-    mp_call_function_n_kw(mp_load_global(MP_QSTR_exec), 2, 0, args);
+    exec = mp_load_global(MP_QSTR_exec);
+    kept = dict;
+    mp_call_function_n_kw(exec, 2, 0, args);
 
     get_globals = mp_load_global(MP_QSTR_globals);
     files = mp_obj_subscr(dict, MP_OBJ_NEW_QSTR(MP_QSTR_inside),
@@ -482,6 +581,8 @@ void files_init(void)
     mp_store_global(MP_QSTR_files, MP_OBJ_FROM_PTR(&files_obj));
     mp_store_global(MP_QSTR_save, MP_OBJ_FROM_PTR(&save_obj));
     mp_store_global(MP_QSTR_load, MP_OBJ_FROM_PTR(&load_obj));
+    mp_store_global(MP_QSTR_load_table, MP_OBJ_FROM_PTR(&load_table_obj));
+    mp_store_global(MP_QSTR_save_table, MP_OBJ_FROM_PTR(&save_table_obj));
     mp_store_global(MP_QSTR_new_file, MP_OBJ_FROM_PTR(&new_file_obj));
     mp_store_global(MP_QSTR_delete, MP_OBJ_FROM_PTR(&delete_obj));
     mp_store_global(MP_QSTR_choose_file, MP_OBJ_FROM_PTR(&choose_file_obj));

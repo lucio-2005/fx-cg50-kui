@@ -443,10 +443,16 @@ static mp_obj_t back(void)
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(back_obj, back);
 
-/* selected() -> int: which row, icon or field of the screen on top is selected */
+/* selected() -> int: which row, icon or field of the screen on top is selected.
+   For tables, it's (row, column). */
 static mp_obj_t selected(void)
 {
     py_screen_t *s = (py_screen_t *)ui_top();
+    if(s && s->column) {
+        mp_obj_t place[2] = { mp_obj_new_int(s->selected),
+            mp_obj_new_int(s->column - 1) };
+        return mp_obj_new_tuple(2, place);
+    }
     return mp_obj_new_int(s ? s->selected : 0);
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(selected_obj, selected);
@@ -524,6 +530,8 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw,
     files_init();
     graph_init();
     eng_init();
+    table_init();
+    matmath_init();
     TeX_use_builtin_font();
     TeX_intf_pixel(draw_pixel);
     TeX_intf_line(draw_line);

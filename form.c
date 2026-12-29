@@ -2,17 +2,6 @@
    with one field */
 #include "module.h"
 #include <string.h>
-#include "core/edit.h"
-
-enum { BUTTON, TEXT, INT, DECIMAL, SWITCH, CHOICE, CUSTOM, RESULT };
-
-typedef struct {
-    int kind;
-    mp_obj_t label;
-    mp_obj_t key;               /* or the function of a button or result */
-    mp_obj_t type;
-    char const *unit;           /* NULL if it isn't shown as a formula */
-} field_t;
 
 typedef struct {
     py_screen_t py;
@@ -29,8 +18,34 @@ typedef struct {
 
 /* Python's types, and a function that catches errors, as C can't. They're also
    in the module's globals or in the firmware, so that they aren't freed. */
-mp_obj_t type_str, type_int;
-static mp_obj_t type_float, type_bool, callable, try, result;
+mp_obj_t type_str, type_int, type_float, type_bool;
+static mp_obj_t callable, try, result;
+
+void type_read(field_t *f, mp_obj_t type)
+{
+    size_t options;
+    mp_obj_t *option;
+
+    f->type = type;
+    f->unit = type == type_float ? "" : NULL;
+    f->kind = type == type_str ? TEXT : type == type_int ? INT :
+        type == type_float ? DECIMAL : type == type_bool ? SWITCH : CUSTOM;
+    if(f->kind != CUSTOM)
+        return;
+    mp_obj_get_array(type, &options, &option);
+    if(!options)
+        mp_raise_ValueError(MP_ERROR_TEXT("choice without options"));
+    if(is_type(option[0], type_str)) {
+        f->kind = CHOICE;
+        for(size_t k = 0; k < options; k++)
+            mp_obj_str_get_str(option[k]);
+    }
+    else if(options != 2 && options != 3)
+        mp_raise_ValueError(MP_ERROR_TEXT("need functions format and parse"));
+    /* A third value is for typing numbers with this unit */
+    else if(options == 3)
+        f->unit = mp_obj_str_get_str(option[2]);
+}
 
 /* Read one of the fields and return how many there are */
 static int get_field(mp_obj_t fields, int i, field_t *f)
@@ -51,28 +66,8 @@ static int get_field(mp_obj_t fields, int i, field_t *f)
     if(values == 2)
         return n;
 
-    f->type = field[2];
-    f->unit = f->type == type_float ? "" : NULL;
     int calculated = mp_obj_is_true(call1(callable, f->key));
-    if(f->type == type_str) f->kind = TEXT;
-    else if(f->type == type_int) f->kind = INT;
-    else if(f->type == type_float) f->kind = DECIMAL;
-    else if(f->type == type_bool) f->kind = SWITCH;
-    else {
-        size_t options;
-        mp_obj_t *option;
-        mp_obj_get_array(f->type, &options, &option);
-        if(!options)
-            mp_raise_ValueError(MP_ERROR_TEXT("choice without options"));
-        f->kind = is_type(option[0], type_str) ? CHOICE : CUSTOM;
-        if(f->kind == CUSTOM && options != 2 && options != 3)
-            mp_raise_ValueError(MP_ERROR_TEXT("need functions format and parse"));
-        for(size_t k = 0; f->kind == CHOICE && k < options; k++)
-            mp_obj_str_get_str(option[k]);
-        /* A third value is for typing numbers with this unit */
-        if(f->kind == CUSTOM && options == 3)
-            f->unit = mp_obj_str_get_str(option[2]);
-    }
+    type_read(f, field[2]);
     if(calculated)
         f->kind = RESULT;
     return n;
@@ -83,18 +78,11 @@ static mp_obj_t get_value(mp_obj_t values, field_t const *f)
     return mp_obj_subscr(values, f->key, MP_OBJ_SENTINEL);
 }
 
-/* The value as a Python string. This can call a function of the app. */
-static mp_obj_t get_text(mp_obj_t values, field_t const *f)
+mp_obj_t type_text(field_t const *f, mp_obj_t value)
 {
     mp_obj_t *functions;
     size_t n;
 
-    if(f->kind == RESULT) {
-        /* If there's an error, such as a division by 0, it's "-" */
-        mp_obj_t args[2] = { f->key, f->type };
-        return mp_call_function_n_kw(result, 2, 0, args);
-    }
-    mp_obj_t value = get_value(values, f);
     if(f->kind == SWITCH) {
         int on = mp_obj_is_true(value);
         return mp_obj_new_str(on ? "On" : "Off", on ? 2 : 3);
@@ -106,12 +94,22 @@ static mp_obj_t get_text(mp_obj_t values, field_t const *f)
     return is_type(value, type_str) ? value : call1(type_str, value);
 }
 
-/* Position of the value in the list of options, or -1 */
-static int get_option(mp_obj_t values, field_t const *f, int *count)
+/* The value as a Python string. This can call a function of the app. */
+static mp_obj_t get_text(mp_obj_t values, field_t const *f)
+{
+    if(f->kind == RESULT) {
+        /* If there's an error, such as a division by 0, it's "-" */
+        mp_obj_t args[2] = { f->key, f->type };
+        return mp_call_function_n_kw(result, 2, 0, args);
+    }
+    return type_text(f, get_value(values, f));
+}
+
+int type_option(field_t const *f, mp_obj_t value, int *count)
 {
     size_t n, length, length2;
     mp_obj_t *options;
-    char const *text = mp_obj_str_get_data(get_text(values, f), &length);
+    char const *text = mp_obj_str_get_data(type_text(f, value), &length);
 
     mp_obj_get_array(f->type, &n, &options);
     *count = n;
@@ -284,9 +282,8 @@ static int edit_kind(field_t const *f)
     return f->kind == INT ? UI_EDIT_INT : f->unit ? UI_EDIT_NUMBER : UI_EDIT_TEXT;
 }
 
-/* Start typing. The unit of a number is separate from its text. */
-static int edit_start(ui_edit_t *e, char const *text, int length,
-    field_t const *f)
+/* The unit of a number is separate from its text */
+int type_edit(ui_edit_t *e, char const *text, int length, field_t const *f)
 {
     if(f->unit) {
         int n = strlen(f->unit);
@@ -311,7 +308,7 @@ static int start(form_t *s, field_t const *f, int empty)
         if(!ui_exists(id))
             return 0;
     }
-    if(!edit_start(&s->edit, text, length, f)) {
+    if(!type_edit(&s->edit, text, length, f)) {
         message(s, "Too long to change here");
         return 0;
     }
@@ -319,31 +316,63 @@ static int start(form_t *s, field_t const *f, int empty)
     return 1;
 }
 
-/* What was typed as a Python string, or 0 */
-static mp_obj_t typed(form_t *s)
+static mp_obj_t text_object(char const *str)
 {
-    char text[1400];
-    int length = s->edit.len;
-    if(s->edit.kind != UI_EDIT_NUMBER)
-        return mp_obj_new_str(s->edit.text, length);
-    if(ui_edit_empty(&s->edit)) {
-        message(s, "Something is missing");
+    return mp_obj_new_str(str, strlen(str));
+}
+
+/* What was typed as a Python string. Returns 0 if it isn't possible, and then
+   *text is a message. */
+static int typed(ui_edit_t *e, mp_obj_t *text)
+{
+    char str[1400];
+    int length = e->len;
+    if(e->kind != UI_EDIT_NUMBER) {
+        *text = mp_obj_new_str(e->text, length);
+        return 1;
+    }
+    if(ui_edit_empty(e)) {
+        *text = text_object("Something is missing");
         return 0;
     }
-    length = ui_edit_calculation(&s->edit, text, sizeof text);
-    if(length < 0) {
-        message(s, "This is too long");
+    length = ui_edit_calculation(e, str, sizeof str);
+    *text = length < 0 ? text_object("This is too long") :
+        mp_obj_new_str(str, length);
+    return length >= 0;
+}
+
+int type_typed(ui_edit_t *e, field_t const *f, mp_obj_t *value)
+{
+    mp_obj_t args[2] = { f->type, 0 }, *answer, *functions;
+    size_t size;
+
+    if(!typed(e, value))
         return 0;
+    if(f->kind == TEXT)
+        return 1;
+    args[1] = *value;
+    if(f->kind == DECIMAL)
+        args[0] = eng_parse();
+    if(f->kind == CUSTOM) {
+        mp_obj_get_array(f->type, &size, &functions);
+        args[0] = functions[1];
     }
-    return mp_obj_new_str(text, length);
+    mp_obj_get_array(mp_call_function_n_kw(try, 2, 0, args), &size, &answer);
+    *value = answer[1];
+    if(mp_obj_is_true(answer[0]))
+        return 1;
+    if(f->kind == INT)
+        *value = text_object("This isn't a whole number");
+    else if(!mp_obj_is_true(*value))
+        *value = text_object("This isn't valid");
+    return 0;
 }
 
 /* Read what was typed. Then move the selection by [move]. */
 static void finish(form_t *s, field_t const *f, int move, int n)
 {
     unsigned int id = s->py.base.id;
-    mp_obj_t value, *answer, *functions;
-    size_t size;
+    mp_obj_t value;
 
     /* If nothing changed, keep the value: its text may be rounded */
     if(s->old && !s->edit.modified) {
@@ -352,29 +381,12 @@ static void finish(form_t *s, field_t const *f, int move, int n)
             s->py.selected += move;
         return;
     }
-    if(!(value = typed(s)))
+    int right = type_typed(&s->edit, f, &value);
+    if(!ui_exists(id))
         return;
-    if(f->kind != TEXT) {
-        mp_obj_t args[2] = { f->type, value };
-        if(f->kind == DECIMAL)
-            args[0] = eng_parse();
-        if(f->kind == CUSTOM) {
-            mp_obj_get_array(f->type, &size, &functions);
-            args[0] = functions[1];
-        }
-        mp_obj_get_array(mp_call_function_n_kw(try, 2, 0, args), &size, &answer);
-        if(!ui_exists(id))
-            return;
-        value = answer[1];
-        if(!mp_obj_is_true(answer[0])) {
-            if(f->kind == INT)
-                message(s, "This isn't a whole number");
-            else if(mp_obj_is_true(value))
-                s->message = value;
-            else
-                message(s, "This isn't valid");
-            return;
-        }
+    if(!right) {
+        s->message = value;
+        return;
     }
     s->editing = 0;
     if(s->py.selected + move >= 0 && s->py.selected + move < n)
@@ -455,7 +467,7 @@ static int form_key(ui_screen_t *base, int key)
     if(f.kind == CHOICE) {
         size_t options;
         mp_obj_t *option;
-        int i = get_option(s->values, &f, &count);
+        int i = type_option(&f, get_value(s->values, &f), &count);
         if(!ui_exists(id))
             return 1;
         if(count > 6 && fkey >= 0)
@@ -639,7 +651,7 @@ static mp_obj_t ask(size_t n_args, mp_obj_t const *args)
         text = get_text(s.form.values, &f);
     }
     char const *str = mp_obj_str_get_data(text, &length);
-    if(!edit_start(&s.form.edit, str, length, &f))
+    if(!type_edit(&s.form.edit, str, length, &f))
         mp_raise_ValueError(MP_ERROR_TEXT("too long"));
     if(f.kind == TEXT)
         s.form.edit.alpha = 2;

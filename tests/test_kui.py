@@ -1,5 +1,5 @@
 # Copy kui.mpy, scenes.py, expected.py and this file to the
-# calculator, then open this one. It takes about 20 seconds. EXIT: quit
+# calculator, then open this one. It takes less than a minute. EXIT: quit
 import gc
 import time
 gc.collect()
@@ -27,7 +27,13 @@ def measure(draw):
   return (time.monotonic() - t) / 8
 drawing = measure(scenes.formulas(scenes.PAGES[2]))
 form = measure(scenes.FORMS[0])
-number = measure(lambda: kui.evaluate("1/(2*pi*sqrt(4.7k))"))
+kui.table("SPEED", scenes.LARGE, None, float)
+grid = measure(kui._draw)
+kui.back()
+matrix = [[1 / (i + j + 1) + (i == j) for j in range(30)] for i in range(30)]
+t = time.monotonic()
+kui.mat_inv(matrix)
+inverse = time.monotonic() - t
 # A graph with 2 curves of 1000 points: all of it, and only with another cursor
 from array import array
 from gint import KEY_LEFT, KEY_F2
@@ -96,15 +102,15 @@ for i in range(3):
 ok = not wrong and files and len(levels) == 6 and not kui._blocks() and lost < 32 and 0.45 < timer < 0.7
 kui.status(("Test",))
 kui.line(0, "Screens     :%d of %d right" % (len(EXPECTED) - len(wrong), len(EXPECTED)))
-kui.line(1, "Memory      :%d kB, %d lost" % (used // 1024, max(lost, 0)))
-kui.line(2, "Loading     :%d ms, saving %d ms" % (load * 1000, saving * 1000))
+kui.line(1, "Memory      :%d kB, %d lost, stack %d" % (used // 1024, max(lost, 0),
+  (levels[-1] - levels[0]) // 5))
+kui.line(2, "Loading     :%d, saving %d ms" % (load * 1000, saving * 1000))
 kui.line(3, "Drawing     :%d, form %d, typing %d ms" % (drawing * 1000, form * 1000,
   typing * 1000))
 kui.line(4, "Graph       :%d, move %d, smith %d ms" % (curves * 1000,
   cursor * 1000, smith * 1000))
-kui.line(5, "Timer       :%d, stack %d, sum %d ms" % (timer * 1000,
-  (levels[-1] - levels[0]) // 5, number * 1000))
-kui.line(6, "all passed" if ok else "FAILED %s, files %s" % (wrong, files), False,
+kui.line(5, "Table       :%d, 30x30 inverse %d ms" % (grid * 1000, inverse * 1000))
+kui.line(6, "all passed" if ok else "FAILED %s, files %s" % (wrong or int(timer * 1000), files), False,
   0x0480 if ok else 0xf800)
 kui.fkeys(("", "", "", "", "", "EXIT"))
 kui.show()

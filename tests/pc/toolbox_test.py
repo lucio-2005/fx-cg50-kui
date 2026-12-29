@@ -6,7 +6,7 @@ import kui
 import kui_pc
 
 FOLDER = os.getcwd() + "/examples/"
-A = "XOT"            # its shortcut in the menu
+SHORTCUTS = {"A": "XOT", "B": "LOG"}
 
 # Keys for every tool. NO is no key until the timer.
 TOOLS = (
@@ -21,11 +21,13 @@ TOOLS = (
   "7 F1 " + "NO " * 20 + "F2 " * 6 + "F6 EXIT F5 EXIT F1 F2 F3 F1 EXIT 7 NO NO F1 F3 EXIT EXIT",
   "8 EXE RIGHT EXE F3 DOWN EXE EXE DEL F4 F1 EXIT EXIT",
   "9 F1 1 2 EXE EXE EXIT F2 3 EXE F3 F1 EXIT EXIT",
-  A + " DOWN 6 EXE F2 DOWN 7 5 EXE F2 UP UP EXE F6 EXIT EXIT",
+  "A EXE 3 EXE RIGHT RIGHT F3 EXIT F4 RIGHT EXIT F2 F2 F1 EXIT F3 EXIT EXIT EXIT EXIT",
+  "A DOWN EXE F1 F3 EXIT EXE LOG EXE F4 LOG EXE F3 DOWN EXE EXIT EXIT EXIT",
+  "B DOWN 6 EXE F2 DOWN 7 5 EXE F2 UP UP EXE F6 EXIT EXIT",
 )
 
 def codes(keys):
-  return [0 if k == "NO" else getattr(gint, "KEY_" + (A if k == "A" else k)) for k in keys.split()]
+  return [0 if k == "NO" else getattr(gint, "KEY_" + SHORTCUTS.get(k, k)) for k in keys.split()]
 
 def open():
   for name in list(sys.modules):
@@ -55,6 +57,6 @@ def module(name, key=None):
 
 def clean():
   """Delete the files of the toolbox"""
-  for folder, end in ((FOLDER, ".set"), (FOLDER + "tbox/", ".pic")):
+  for folder, end in ((FOLDER, ".set"), (FOLDER + "tbox/", (".pic", ".csv"))):
     for f in kui.files(folder, end):
       if f[-1] != "/": kui.delete(folder + f)

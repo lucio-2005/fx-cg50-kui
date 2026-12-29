@@ -1004,10 +1004,10 @@ toolbox.clean()
 toolbox.run("8 EXE RIGHT EXE F2 LOG EXE EXIT F4 F1 F1 DOWN EXE F3 DOWN DOWN EXE EXE EXIT EXIT")
 assert toolbox.module("sketch").picture == {(5, 5): 0, (6, 5): 2} and kui.load(EXAMPLES + "tbox/B.pic") == {(5, 5): 0, (6, 5): 0}
 toolbox.clean()
-toolbox.run("A EXE LOG EXE 9 9 EXE F2 DOWN 7 5 EXE F2 EXIT 9 F1 1 EXE EXIT EXIT")
+toolbox.run("B EXE LOG EXE 9 9 EXE F2 DOWN 7 5 EXE F2 EXIT 9 F1 1 EXE EXIT EXIT")
 saved = {"settings": {"name": "B", "digits": 8, "complex": "Angle", "z0": 75.0, "grid": False}, "notes": ["U"]}
 assert kui.load(EXAMPLES + "toolbox.set") == saved, kui.load(EXAMPLES + "toolbox.set")
-toolbox.run("9 EXE EXIT F2 2 EXE F3 F1 EXIT A UP EXE F1 EXIT EXIT")
+toolbox.run("9 EXE EXIT F2 2 EXE F3 F1 EXIT B UP EXE F1 EXIT EXIT")
 assert toolbox.module("shared").state() == {"settings": toolbox.module("shared").DEFAULTS, "notes": []}
 # AC/ON also keeps them, and damaged files are ignored
 raises(lambda: toolbox.run("9 F1 5 EXE", 0, [None]), KeyboardInterrupt)
@@ -1043,7 +1043,7 @@ for name, _, items in toolbox.module("solver", "2").EQUATIONS:
     for key, _, _, start, _ in items: v[key] = start * random.uniform(.1, 10)
     v[items[-1][0]] = items[-1][4](v)
 errors = kui._errors()
-for tool in "1 2 3 4 6 7 8 9 A".split():
+for tool in "1 2 3 4 6 7 8 9 A B".split():
   for i in range(40):
     gc.threshold(2000 if i % 4 == 0 else 50000)
     toolbox.random_keys(toolbox.codes(tool) + [random.choice(ALL + [0, 0, 0, KEY_EXE, KEY_DOWN, KEY_F1, KEY_F2, KEY_ADD])
@@ -1091,6 +1091,122 @@ for code, keys, shown_errors in (
   assert kui_pc.keys == [] and kui._blocks() == 0, (code, kui_pc.keys)
   assert kui._errors() - errors == shown_errors, code
 print("manual ok")
+
+# Tables. edit() presses keys and returns the rows.
+log = []
+def edit(rows, keys, *args, **kw):
+  log.clear()
+  kui.table("T", rows, *args, **kw)
+  for k in keys.split(): scenes.press(k); kui._draw()
+  place = kui.selected()
+  while kui._blocks(): kui.back()
+  return rows, place
+told = lambda r, c: log.append((r, c))
+M = lambda: [[1.0, 2.0], [3.0, 4.0]]
+assert edit(M(), "5 EXE 6 EXE 7 EXE 8 EXE", None, float, told) == ([[5, 6], [7, 8]], (1, 1)) and log == [(0, 0), (0, 1), (1, 0), (1, 1)]
+assert edit(M(), "5 DOWN RIGHT 6 UP 7 UP", None, float) == ([[5, 7], [3, 6]], (0, 1))
+assert edit(M(), "EXE EXE", None, float, told) == (M(), (0, 1)) and log == []
+assert edit(M(), "5 EXIT UP LEFT EXE DEL DEL DEL 9 EXE", None, float)[0] == [[9, 2], [3, 4]]
+assert edit(M(), "1 FRAC 4 DOWN SHIFT SQUARE 9 EXE", None, float)[0] == [[.25, 2], [3, 4]]
+assert edit(M(), "7 LEFTP EXE EXIT EXIT RIGHT 5 EXE", None, float)[0] == [[1, 5], [3, 4]]
+assert edit(M(), "5 EXE F1 F2") == (M(), (0, 0))      # can't be changed
+assert edit(M(), "2 DOT 2 F6 EXE", None, kui.number("ohm"))[0] == [[2200, 2], [3, 4]]
+assert edit(M(), "2 SHIFT XOT 9 0 EXE", None, kui.phasor())[0][0][0].imag == 2
+# Rows and columns: F1 deletes, F2 inserts before and F3 adds after
+assert edit(M(), "F1 F1", None, float, told, resize=True) == ([[3, 4]], (0, 0)) and log == [(None, None)]
+assert edit(M(), "F1 F1 F1 F1 EXIT F2 F1 F1 F1", None, float, resize=True)[0] == [[4]]
+assert edit(M(), "F1 F2 EXIT F2 F3 F3", None, float, resize=True) == ([[0, 0, 0, 0], [1, 0, 0, 2], [3, 0, 0, 4]], (0, 2))
+assert edit(M(), "F1 DOWN F3 5 EXE EXIT 6 EXE", None, float, resize=True)[0] == [[1, 2], [3, 4], [5, 6]]
+assert edit([], "F1 F3 F2 EXIT EXE LOG EXE EXE", (("a", str), ("b", bool), ("c", ("x", "y"))), resize=True)[0] == [["B", True, "x"], ["", False, "x"]]
+assert edit([["", False, "x"]], "RIGHT RIGHT EXE", (("a", str), ("b", bool), ("c", ("x", "y"))))[0] == [["", False, "y"]]
+assert edit([[]], "RIGHT 5 EXE", (("a", int), ("b", int), "c"))[0] == [[None, 5]]
+assert edit([(1, 2)], "RIGHT", ("a", "b"))[1] == (0, 1)
+pressed = []
+edit(M(), "F1", None, float, fkeys=((("A", lambda: pressed.append(kui.selected()))), None, ("B", kui.back)))
+assert pressed == [(0, 0)]
+# A changed value can close the table
+kui.table("T", M(), None, float, lambda r, c: kui.back())
+scenes.press("5 EXE")
+assert kui._blocks() == 0
+kui.table("T", M(), None, (lambda v: str(v), lambda s: kui.back()), None)
+scenes.press("5 EXE")
+assert kui._blocks() == 0
+for bad in (lambda: kui.table("T", 5), lambda: kui.table("T", [5]), lambda: kui.table(5, []), lambda: kui.table("T", [[1]], [5]),
+    lambda: kui.table("T", [[1]], [("a",)]), lambda: kui.table("T", [[1]], None, 5), lambda: kui.table("T", [[1]], None, ())):
+  raises(bad)
+assert kui._blocks() == 0
+errors = kui._errors()
+TYPES = (float, int, str, bool, ("a", "b"), kui.number("V"), kui.phasor("ohm"), None)
+for i in range(400):
+  gc.threshold(2000 if i % 4 == 0 else 50000)
+  m = random.randrange(1, 9)
+  rows = [[None] * m for _ in range(random.randrange(12))]
+  columns = random.choice((None, [("x" * random.randrange(25), random.choice(TYPES), random.randrange(50)) for _ in range(m)]))
+  kui_pc.keys = [random.choice(ALL + [KEY_EXE, KEY_F1, KEY_F2, KEY_F3, KEY_RIGHT, KEY_DOWN]) for _ in range(150)] + [None]
+  kui.table("T", rows, columns, random.choice(TYPES), told, resize=random.random() < .7, width=random.randrange(50))
+  try: kui.run()
+  except KeyboardInterrupt: pass
+  while kui._blocks(): kui.back()
+gc.threshold(20000)
+print("tables ok")
+
+# Matrices
+def near(a, b, limit=1e-9):
+  if isinstance(a, list): return len(a) == len(b) and all(near(x, y, limit) for x, y in zip(a, b))
+  return abs(a - b) <= limit * (1 + abs(b))
+A, B = [[1, 2], [3, 4]], [[5, 6], [7, 8]]
+assert kui.mat_add(A, B) == [[6, 8], [10, 12]] and kui.mat_sub(A, B) == [[-4, -4], [-4, -4]]
+assert kui.mat_mul(A, B) == [[19, 22], [43, 50]] and kui.mat_mul(A, [1, 1]) == [3, 7]
+assert kui.mat_mul(A, 2) == kui.mat_mul(2, A) == [[2, 4], [6, 8]] and kui.mat_mul([1, 2], 2j) == [2j, 4j]
+assert kui.mat_transpose([[1, 2, 3]]) == [[1], [2], [3]] and kui.mat_transpose([[1j, 2]]) == [[1j], [2]]
+assert near(kui.mat_det(A), -2) and near(kui.mat_inv(A), [[-2, 1], [1.5, -.5]]) and near(kui.mat_solve(A, [5, 6]), [-4, 4.5])
+assert near(kui.mat_solve(A, [[5], [6]]), [[-4], [4.5]]) and near(kui.mat_solve(((1, 1j), (1j, 1)), (2, 0)), [1, -1j])
+assert kui.mat_det([[0, 1], [1, 0]]) == -1 and kui.mat_det([[5]]) == 5 and kui.mat_det([[1j, 0], [0, 1j]]) == -1
+S = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+for s in (S, [[.1, .3], [.2, .6]], [[0, 0], [0, 1]], [[1, 1j], [1j, -1]], kui.mat_mul(S, 1e-200), [[1e200, 1e200], [1, 1]]):
+  assert kui.mat_det(s) == 0, s
+  raises(lambda: kui.mat_inv(s), ValueError)
+  raises(lambda: kui.mat_solve(s, [1] * len(s)), ValueError)
+# Very different sizes still have an inverse
+for s in ([[1e-20, 0], [0, 1]], [[1, 1e-20], [1, 2e-20]], [[1e150, 1], [1, 1e-100]], [[1e-9, 1e9], [1, 1]]):
+  assert near(kui.mat_mul(s, kui.mat_inv(s)), [[1, 0], [0, 1]], 1e-6), (s, kui.mat_inv(s))
+for bad in (lambda: kui.mat_inv([[1, 2]]), lambda: kui.mat_det([1, 2]), lambda: kui.mat_add(A, [1, 2]), lambda: kui.mat_mul(A, [1, 2, 3]),
+    lambda: kui.mat_solve(A, [1]), lambda: kui.mat_inv([]), lambda: kui.mat_inv([[]]), lambda: kui.mat_inv([[1, 2], [3]]), lambda: kui.mat_inv(5),
+    lambda: kui.mat_inv([["a"]]), lambda: kui.mat_inv([[None]]), lambda: kui.mat_inv([[float("inf")]]), lambda: kui.mat_inv([[float("nan")]])):
+  raises(bad)
+for i in range(300):
+  n = random.randrange(1, 9) if i else 100
+  value = random.choice((lambda: random.uniform(-9, 9), lambda: complex(random.uniform(-9, 9), random.uniform(-9, 9))))
+  a = [[value() for _ in range(n)] for _ in range(n)]
+  x = [value() for _ in range(n)]
+  one = [[float(r == c) for c in range(n)] for r in range(n)]
+  assert near(kui.mat_mul(a, kui.mat_inv(a)), one, 1e-6), a
+  assert near(kui.mat_solve(a, kui.mat_mul(a, x)), x, 1e-6)
+  if n < 9:
+    b = [[value() for _ in range(n)] for _ in range(n)]
+    assert near(kui.mat_det(kui.mat_mul(a, b)), kui.mat_det(a) * kui.mat_det(b), 1e-6)
+    assert near(kui.mat_transpose(kui.mat_mul(a, b)), kui.mat_mul(kui.mat_transpose(b), kui.mat_transpose(a)))
+assert kui.mat_latex([[1, -2.5], [1e-9, 3 - 1j]]) == r"\begin{bmatrix}1&-2.5\\1\cdot 10^{-9}&3-j\end{bmatrix}"
+print("matrices ok")
+
+# CSV files
+C = BUILD + "t.csv"
+R = [["Name", "Value"], ["a,b", 1.5], ['say "x"', -2], ["1.5", None], ["two\nlines;", 1e-9], ["caff\u00e8", 3]]
+kui.save_table(C, R)
+assert kui.load_table(C) == R, kui.load_table(C)
+for text, rows in (("1;2,5\r\n;x\r\n", [[1, 2.5], [None, "x"]]), ("1\t2\n\n3\t4", [[1, 2], [3, 4]]), ("\ufeffa,1e3", [["a", 1000]]), ("", []),
+    ('"a;b";"c""d"\n"";5', [["a;b", 'c"d'], ["", 5]]), ('"open', [["open"]]), ("inf,nan,-", [["inf", "nan", "-"]]), ('"a" ,"b",', [["a", "b", None]])):
+  with open(C, "w") as f: f.write(text)
+  assert kui.load_table(C) == rows, (text, kui.load_table(C))
+assert kui.load_table(BUILD + "none.csv") is None and kui.load_table(BUILD + "none.csv", 5) == 5
+for i in range(3000):
+  with open(C, "w") as f: f.write("".join(random.choice('ab1.;,"\n\t e-') for _ in range(random.randrange(20))))
+  rows = kui.load_table(C)
+  kui.save_table(C, rows)
+  # A row with only one empty value is an empty line
+  assert kui.load_table(C) == [r for r in rows if r != [None]], rows
+kui.delete(C)
+print("csv ok")
 
 # Wrong arguments raise errors and leave nothing behind
 for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),

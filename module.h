@@ -2,6 +2,7 @@
 #pragma once
 #include "py/dynruntime.h"
 #include "core/screen.h"
+#include "core/edit.h"
 
 /* mp_obj_get_int() is unsigned in native modules */
 static inline int get_int(mp_obj_t obj)
@@ -15,8 +16,8 @@ static inline int get_int(mp_obj_t obj)
 typedef struct {
     ui_screen_t base;
     mp_obj_t draw, key, fkeys, timer;
-    /* Row, icon or field, for selected() */
-    int selected;
+    /* Row, icon or field, for selected(). In tables, also the column plus 1. */
+    int selected, column;
 } py_screen_t;
 
 /* Call a Python function with one value */
@@ -56,16 +57,40 @@ mp_obj_t forward(mp_obj_t functions, qstr name, size_t n_args,
     mp_obj_t const *args, mp_map_t *kw_args);
 
 /* Python's types */
-extern mp_obj_t type_str, type_int;
+extern mp_obj_t type_str, type_int, type_float, type_bool;
 static inline int is_type(mp_obj_t obj, mp_obj_t type)
 {
     return MP_OBJ_FROM_PTR(mp_obj_get_type(obj)) == type;
 }
 
-/* Add the functions of form.c, dialog.c, files.c, graph.c and eng.c, when the module is imported */
+/* A type of value that can be shown and typed, in form.c */
+enum { BUTTON, TEXT, INT, DECIMAL, SWITCH, CHOICE, CUSTOM, RESULT };
+typedef struct {
+    int kind;
+    mp_obj_t label;
+    mp_obj_t key;               /* or the function of a button or result */
+    mp_obj_t type;
+    char const *unit;           /* NULL if it isn't shown as a formula */
+} field_t;
+/* Set the kind, type and unit, or raise an exception if there's no such type */
+void type_read(field_t *f, mp_obj_t type);
+/* A value as a Python string. This can call a function of the app. */
+mp_obj_t type_text(field_t const *f, mp_obj_t value);
+/* Position of a value in the list of a CHOICE, or -1 */
+int type_option(field_t const *f, mp_obj_t value, int *count);
+/* Start typing. Returns 0 if the text is too long. */
+int type_edit(ui_edit_t *e, char const *text, int length, field_t const *f);
+/* Read what was typed. Returns 0 if it isn't possible, and then *value is a
+   message. This can call a function of the app, which can free [e]. */
+int type_typed(ui_edit_t *e, field_t const *f, mp_obj_t *value);
+
+/* Add the functions of form.c, dialog.c, files.c, graph.c, eng.c, table.c and
+   matmath.c, when the module is imported */
 void form_init(void);
 void dialog_init(void);
 void files_init(void);
 void graph_init(void);
 void eng_init(void);
+void table_init(void);
+void matmath_init(void);
 mp_obj_t eng_parse(void);

@@ -191,4 +191,32 @@ def free():
   kui.rect(100, 160, 90, 170, 0)
   kui.text(390, 200, "Cut at the side")
   kui.text(-20, -5, "Cut")
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS
+# Tables and matrices
+def table(keys, rows, *args, **kw):
+  def draw():
+    kui.table("TABLE", [list(r) for r in rows], *args, **kw)
+    for k in keys.split(): press(k); kui._draw()
+    kui._draw()
+    kui.back()
+  return draw
+MATRIX = [[1.0, -0.5, 1 / 3], [-1.5e-7, 123456.0, -2e20], [0, 12345678.9, 2.5]]
+LARGE = [[i * j / 7 for j in range(12)] for i in range(30)]
+PARTS = [["Resistor", 4700.0, 10, True, "THT"], ["Ceramic capacitor", 100e-9, 25, False, "SMD"],
+  ["pqgy", 2.2e16], ["", None, None, None, None]]
+NAMES = (("Part", str), ("Value", kui.number("ohm")), ("Count", int, 5), ("Bought", bool), ("Case", ("THT", "SMD")))
+TABLES = [table("", MATRIX, None, float, resize=True), table("DOWN RIGHT", MATRIX), table("F1", MATRIX, None, float, resize=True),
+  table("RIGHT DOWN", [[1, 2 + 3j], [-1.5j, 1e5 - 1e-5j]], None, kui.phasor("V"), width=14),
+  table("DOWN " * 20 + "RIGHT " * 7, LARGE, None, float), table("DOWN 1 FRAC 3", MATRIX, None, float),
+  table("RIGHT 5 0 FRAC 7 FRAC 2 F6", MATRIX, None, kui.number("ohm")), table("RIGHT", PARTS, NAMES, resize=True),
+  table("DOWN RIGHT RIGHT RIGHT RIGHT", PARTS, NAMES), table("DOWN DOWN RIGHT", PARTS, NAMES), table("EXE", PARTS, NAMES),
+  table("RIGHT RIGHT NEG NEG EXE", PARTS, NAMES), table("", [], NAMES), table("F1 F3 F3", [], NAMES, resize=True),
+  table("", [["a" * 60, 1]], ("A long name for this column", ("Second", None)), width=30)]
+
+def latex():
+  kui.title("MATRICES")
+  kui.formula(8, 40, kui.mat_latex([[1, 2.5], [-1 / 3, 1e-9]]))
+  kui.formula(8, 90, kui.mat_latex([[1j, 2 - 1j], [-3.5j, 4 + 0j]]))
+  kui.formula(200, 40, kui.mat_latex([1, 2, 3], 2))
+TABLES.append(latex)
+
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS + TABLES
