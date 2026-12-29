@@ -172,15 +172,15 @@ load), and it does everything `spiceplot.py` does today.
 
 ## Stage 3: eng
 
-Written and tested on a computer, not yet on the calculator.
+Works on the calculator.
 
 Target: about 10 kB.
 
-- [ ] Entry such as `4.7k`, `100n`, `2*pi*50`, `sqrt(2)`
-- [ ] Display with SI prefixes, units and a choice of digits
-- [ ] Complex numbers as a+jb or magnitude and angle
-- [ ] Result rows that update after each change
-- [ ] A field can be marked as the unknown; the app calculates it
+- [x] Entry such as `4.7k`, `100n`, `2*pi*50`, `sqrt(2)`
+- [x] Display with SI prefixes, units and a choice of digits
+- [x] Complex numbers as a+jb or magnitude and angle
+- [x] Result rows that update after each change
+- [x] A field can be marked as the unknown; the app calculates it
 
 **Demo:** RC filter with its Bode plot, choosing which value to find.
 
