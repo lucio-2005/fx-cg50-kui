@@ -1,32 +1,30 @@
-# Tables: a linear system, and a list where each column has its type
+# Matrices in a form, and a table where each column has its type
 import kui
 from tbox import shared
 
-# 2x + y = 5 and x - 3y = -8. The last column is what's after the "=".
-system = [[2.0, 1.0, 5.0], [1.0, -3.0, -8.0]]
+values = {"a": [[2.0, 1.0], [1.0, -3.0]], "b": [[5.0], [-8.0]], "do": "Ax=B"}
 parts = [["Resistor", 4700.0, 10, True], ["Load", 50.0, 1, False]]
 
-def solve():
-  # A mistake, such as a system without a solution, appears in a message
-  a = [row[:-1] for row in system]
-  x = kui.mat_solve(a, [row[-1] for row in system])
-  latex = kui.mat_latex(a, 3) + "x=" + kui.mat_latex([row[-1] for row in system], 3)
-  def draw():
-    kui.title("SOLUTION")
-    # Small matrices fit in a formula, and large ones are easier to read in a table
-    if len(x) > 4: kui.formula(198, 40, "x=" + kui.mat_latex(x), 0, 1)
-    else:
-      kui.formula(198, 40, latex, 0, 1)
-      kui.formula(198, 110, "x=" + kui.mat_latex(x), 0, 1)
-  kui.screen(draw)
+OPERATIONS = {
+  "A+B": lambda a, b: kui.mat_add(a, b),
+  "AxB": lambda a, b: kui.mat_mul(a, b),
+  "Ax=B": lambda a, b: kui.mat_solve(a, b),
+  "inv A": lambda a, b: kui.mat_inv(a),
+  "det A": lambda a, b: [[kui.mat_det(a)]],
+  "A^T": lambda a, b: kui.mat_transpose(a),
+}
 
-def inverse():
-  kui.table("INVERSE", kui.mat_inv([row[:-1] for row in system]))
+def result():
+  return OPERATIONS[values["do"]](values["a"], values["b"])
 
-def open_system():
-  # F1 and F2 change the number of rows and columns
-  kui.table("SYSTEM", system, None, float, None, (None, None, ("SOLVE", solve),
-    ("INVERSE", inverse)), resize=True)
+def open_matrices():
+  # [float] is a matrix of numbers. EXE opens the table to change it, and it's
+  # drawn under the fields. The result is "-" when it isn't possible.
+  kui.form("MATRICES", (
+    ("A", "a", [float]),
+    ("B", "b", [float]),
+    ("Do", "do", ("A+B", "AxB", "Ax=B", "inv A", "det A", "A^T")),
+    ("Result", result, [float])), values)
 
 def load():
   path = kui.choose_file("", ".csv")
@@ -42,4 +40,4 @@ def open_parts():
     (None, None, ("LOAD", load), ("SAVE", save)), resize=True)
 
 def open():
-  kui.pick("TABLES", ("Linear system", "Parts"), lambda i: (open_system, open_parts)[i]())
+  kui.pick("TABLES", ("Matrices", "Parts"), lambda i: (open_matrices, open_parts)[i]())

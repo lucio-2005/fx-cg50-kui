@@ -219,4 +219,17 @@ def latex():
   kui.formula(200, 40, kui.mat_latex([1, 2, 3], 2))
 TABLES.append(latex)
 
+# Matrices in a form
+def matrices(keys):
+  def draw():
+    v = {"a": [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "z": [[1j, 2.0]]}
+    kui.form("MATRICES", (("A", "a", [float]), ("Z", "z", [kui.phasor("ohm")]),
+      ("A^T", lambda: kui.mat_transpose(v["a"]), [float]), ("Mistake", lambda: 1 / 0, [float])), v)
+    press(keys)
+    kui._draw()
+    while kui._blocks() > before: kui.back()
+  before = 0
+  return draw
+TABLES += [matrices(k) for k in ("", "DOWN", "DOWN DOWN", "UP EXE", "EXE", "EXE 9 EXE EXIT", "DOWN EXE", "DOWN DOWN EXE")]
+
 SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS + TABLES

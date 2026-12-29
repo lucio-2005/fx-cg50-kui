@@ -112,6 +112,20 @@ static mp_obj_t formula(size_t n_args, mp_obj_t const *args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(formula_obj, 3, 5, formula);
 
+void formula_between(char const *latex, int y1, int y2)
+{
+    memory_failed();
+    struct TeX_Env *e = TeX_parse(latex, 1);
+    int w = 0, h = 0;
+    if(!memory_failed()) {
+        w = TeX_width(e);
+        h = TeX_height(e);
+    }
+    if(w && w <= 370 && h <= y2 - y1 + 1)
+        TeX_draw(e, (SCREEN_W - w) / 2, UI_Y + y1 + (y2 - y1 + 1 - h) / 2, BLACK);
+    TeX_free(e);
+}
+
 /*** Free drawing ***/
 
 /* text(x, y, text, color=BLACK, size=2, align=0) -> width: draw text anywhere.

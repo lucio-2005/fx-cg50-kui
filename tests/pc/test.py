@@ -1150,6 +1150,42 @@ for i in range(400):
 gc.threshold(20000)
 print("tables ok")
 
+# Matrices in forms
+v = {"a": [[1.0, 2.0], [3.0, 4.0]], "e": []}
+seen = []
+def find(k): return sum([sum(r) for r in v["a"]])
+def fields(keys):
+  seen.clear()
+  kui.form("F", (("A", "a", [float]), ("New", "n", [int]), ("Empty", "e", [float]), ("S", "s", float),
+    ("T", lambda: kui.mat_transpose(v["a"]), [float]), ("Bad", lambda: 5, [float]), ("None", kui.selected, [float])), v, seen.append, find=find)
+  for k in keys.split(): scenes.press(k); kui._draw()
+  while kui._blocks(): kui.back()
+fields("EXE 5 EXE EXIT")
+assert v["a"] == [[5, 2], [3, 4]] and v["n"] == [[0, 0], [0, 0]] and seen == ["a"]
+fields("UP UP UP UP F1 UP UP UP EXE 6 EXE F1 F1 EXIT EXIT")
+assert v["a"] == [[3, 4]] and v["s"] == 7 and seen == ["a", "a"], (v, seen)
+fields("DOWN EXE 7 EXE EXIT DOWN EXE 8 EXE EXIT")
+assert v["n"][0][0] == 7 and v["e"] == [[8]] and seen == ["n", "e"]
+fields("UP UP UP EXE 5 EXE EXIT UP EXE UP UP EXE")          # results can't be changed
+assert v["a"] == [[3, 4]] and seen == []
+for bad in (5, [1], "ab", {}):
+  raises(lambda: kui.form("F", (("A", "a", [float]),), {"a": bad}))
+raises(lambda: kui.form("F", (("A", "a", [[float]]),), {}))
+raises(lambda: kui.ask("x", [float]))
+assert kui._blocks() == 0
+# The app can close both screens after a change
+kui.form("F", (("A", "a", [float]),), v, lambda k: (kui.back(), kui.back()))
+scenes.press("EXE 1 EXE")
+assert kui._blocks() == 0
+for i in range(200):
+  kui_pc.keys = [random.choice(ALL + [KEY_EXE, KEY_F1, KEY_F2, KEY_F3, KEY_RIGHT, KEY_DOWN, KEY_EXIT]) for _ in range(150)] + [None]
+  v = {"a": [[1.0]]}
+  kui.form("F", (("A", "a", [float]), ("B", "b", [random.choice(TYPES[:-1])]), ("C", lambda: kui.mat_mul(v["a"], v["b"]), [float])), v, find=find)
+  try: kui.run()
+  except KeyboardInterrupt: pass
+  while kui._blocks(): kui.back()
+print("matrix fields ok")
+
 # Matrices
 def near(a, b, limit=1e-9):
   if isinstance(a, list): return len(a) == len(b) and all(near(x, y, limit) for x, y in zip(a, b))

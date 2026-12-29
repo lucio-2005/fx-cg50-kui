@@ -19,7 +19,7 @@ typedef struct {
 /* Python's types, and a function that catches errors, as C can't. They're also
    in the module's globals or in the firmware, so that they aren't freed. */
 mp_obj_t type_str, type_int, type_float, type_bool;
-static mp_obj_t callable, try, result;
+static mp_obj_t type_list, type_tuple, callable, try, result, value_of;
 
 void type_read(field_t *f, mp_obj_t type)
 {
@@ -28,6 +28,7 @@ void type_read(field_t *f, mp_obj_t type)
 
     f->type = type;
     f->unit = type == type_float ? "" : NULL;
+    f->matrix = 0;
     f->kind = type == type_str ? TEXT : type == type_int ? INT :
         type == type_float ? DECIMAL : type == type_bool ? SWITCH : CUSTOM;
     if(f->kind != CUSTOM)
@@ -39,6 +40,14 @@ void type_read(field_t *f, mp_obj_t type)
         f->kind = CHOICE;
         for(size_t k = 0; k < options; k++)
             mp_obj_str_get_str(option[k]);
+    }
+    else if(options == 1 && is_type(type, type_list)) {
+        field_t cell;
+        type_read(&cell, option[0]);
+        if(cell.matrix)
+            mp_raise_ValueError(MP_ERROR_TEXT("matrix inside of a matrix"));
+        f->kind = MATRIX;
+        f->matrix = 1;
     }
     else if(options != 2 && options != 3)
         mp_raise_ValueError(MP_ERROR_TEXT("need functions format and parse"));
@@ -78,11 +87,59 @@ static mp_obj_t get_value(mp_obj_t values, field_t const *f)
     return mp_obj_subscr(values, f->key, MP_OBJ_SENTINEL);
 }
 
+static int is_list(mp_obj_t obj)
+{
+    return is_type(obj, type_list) || is_type(obj, type_tuple);
+}
+
+/* Rows and columns, or 0 if it isn't a matrix */
+static int matrix_size(mp_obj_t obj, int *columns)
+{
+    size_t rows, n;
+    mp_obj_t *items, *row;
+
+    *columns = 0;
+    if(!is_list(obj))
+        return 0;
+    mp_obj_get_array(obj, &rows, &items);
+    for(size_t i = 0; i < rows; i++) {
+        if(!is_list(items[i]))
+            return 0;
+        mp_obj_get_array(items[i], &n, &row);
+        if(!i)
+            *columns = n;
+    }
+    return rows;
+}
+
+/* Text such as 3x3, or NULL */
+static char const *matrix_text(mp_obj_t obj, char text[24])
+{
+    int columns, rows = matrix_size(obj, &columns), n = 0;
+    if(!rows && (!is_list(obj) || mp_obj_is_true(obj)))
+        return NULL;
+    for(int part = 0; part < 2; part++) {
+        char digits[12];
+        int v = part ? columns : rows, k = 0;
+        do digits[k++] = '0' + v % 10, v /= 10; while(v);
+        if(part) text[n++] = 'x';
+        while(k) text[n++] = digits[--k];
+    }
+    text[n] = 0;
+    return text;
+}
+
 mp_obj_t type_text(field_t const *f, mp_obj_t value)
 {
     mp_obj_t *functions;
     size_t n;
 
+    if(f->kind == MATRIX) {
+        char text[24];
+        if(!matrix_text(value, text))
+            mp_raise_ValueError(MP_ERROR_TEXT("a matrix is a list of rows"));
+        return mp_obj_new_str(text, strlen(text));
+    }
     if(f->kind == SWITCH) {
         int on = mp_obj_is_true(value);
         return mp_obj_new_str(on ? "On" : "Off", on ? 2 : 3);
@@ -97,6 +154,11 @@ mp_obj_t type_text(field_t const *f, mp_obj_t value)
 /* The value as a Python string. This can call a function of the app. */
 static mp_obj_t get_text(mp_obj_t values, field_t const *f)
 {
+    if(f->kind == RESULT && f->matrix) {
+        char text[24];
+        char const *str = matrix_text(call1(value_of, f->key), text);
+        return mp_obj_new_str(str ? str : "-", strlen(str ? str : "-"));
+    }
     if(f->kind == RESULT) {
         /* If there's an error, such as a division by 0, it's "-" */
         mp_obj_t args[2] = { f->key, f->type };
@@ -208,6 +270,21 @@ static void form_draw(ui_screen_t *base)
     if(selected >= n)
         return;
     get_field(fields, selected, &f);
+    if(f.matrix) {
+        /* Draw a small matrix under the fields */
+        int m;
+        mp_obj_t value = f.kind == RESULT ? call1(value_of, f.key) :
+            get_value(values, &f);
+        int r = matrix_size(value, &m);
+        mp_obj_t latex = r && m && r <= 8 && m <= 8 && UI_BOTTOM - y > 20 ?
+            matrix_latex(value) : 0;
+        if(!ui_exists(id))
+            return;
+        port_draw();
+        if(latex)
+            formula_between(mp_obj_str_get_str(latex), y + 4, UI_BOTTOM - 4);
+        get_field(fields, selected, &f);
+    }
     char const *labels[7] = { NULL };
     size_t options;
     mp_obj_t *option;
@@ -264,17 +341,26 @@ static int calculate(form_t *s)
 }
 
 /* Change a value and tell the app. The form may not exist after this. */
-static void store(form_t *s, field_t const *f, mp_obj_t value)
+void form_changed(unsigned int form, mp_obj_t key)
 {
-    mp_obj_t changed = s->changed, key = f->key;
-    mp_obj_subscr(s->values, key, value);
-    /* A value that was typed isn't the unknown any more */
-    if(is_unknown(s, f))
-        s->unknown = 0;
+    form_t *s = (form_t *)ui_find(form);
+    if(!s)
+        return;
+    mp_obj_t changed = s->changed;
     if(!calculate(s))
         return;
     if(changed != mp_const_none)
         call1(changed, key);
+}
+
+static void store(form_t *s, field_t const *f, mp_obj_t value)
+{
+    mp_obj_t key = f->key;
+    mp_obj_subscr(s->values, key, value);
+    /* A value that was typed isn't the unknown any more */
+    if(is_unknown(s, f))
+        s->unknown = 0;
+    form_changed(s->py.base.id, key);
 }
 
 static int edit_kind(field_t const *f)
@@ -438,7 +524,25 @@ static int form_key(ui_screen_t *base, int key)
     int next = key == PORT_KEY_EXE || key == PORT_KEY_RIGHT ? 1 :
         key == PORT_KEY_LEFT ? -1 : 0;
 
-    if(f.kind == RESULT)
+    if(f.matrix && key == PORT_KEY_EXE) {
+        size_t size;
+        mp_obj_t *cell, zero = mp_obj_new_float_from_d(0);
+        mp_obj_t value = f.kind == RESULT ? call1(value_of, f.key) :
+            get_value(s->values, &f);
+        if(!ui_exists(id))
+            return 1;
+        if(f.kind == MATRIX && !mp_obj_is_true(value)) {
+            zero = mp_obj_new_list(1, &zero);
+            value = mp_obj_new_list(1, &zero);
+            mp_obj_subscr(s->values, f.key, value);
+        }
+        if(!matrix_size(value, &count))
+            return 1;
+        mp_obj_get_array(f.type, &size, &cell);
+        table_open(f.label, value, cell[0], f.kind == RESULT ? 0 : id, f.key);
+        return 1;
+    }
+    if(f.kind == RESULT || f.kind == MATRIX)
         return fkeys_key(s->py.fkeys, key);
     if(fkey == 0 && can_find(s, &f)) {
         mp_obj_t before = s->unknown;
@@ -537,6 +641,14 @@ static mp_obj_t form(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
         if(f.kind == CHOICE) {
             mp_obj_get_array(f.type, &length, &options);
             value = options[0];
+        }
+        else if(f.kind == MATRIX) {
+            /* 2x2 */
+            mp_obj_t zero[2], rows[2];
+            zero[0] = zero[1] = mp_obj_new_float_from_d(0);
+            rows[0] = mp_obj_new_list(2, zero);
+            rows[1] = mp_obj_new_list(2, zero);
+            value = mp_obj_new_list(2, rows);
         }
         else {
             mp_obj_t none = mp_const_none;
@@ -640,7 +752,8 @@ static mp_obj_t ask(size_t n_args, mp_obj_t const *args)
     s.form.fields = mp_obj_new_tuple(1, field);
     s.form.values = mp_obj_new_dict(1);
     get_field(s.form.fields, 0, &f);
-    if(f.kind == SWITCH || f.kind == CHOICE || f.kind == RESULT)
+    if(f.kind == SWITCH || f.kind == CHOICE || f.kind == RESULT
+        || f.kind == MATRIX)
         mp_raise_ValueError(MP_ERROR_TEXT("use confirm() or pick() for this"));
 
     /* The text to start with. This may call a function of the app. */
@@ -676,11 +789,16 @@ void form_init(void)
         " try:\n"
         "  v=f()\n"
         "  return t[0](v) if isinstance(t,(tuple,list)) and callable(t[0]) else str(v)\n"
-        " except Exception:return '-'\n";
+        " except Exception:return '-'\n"
+        "def v(f):\n"
+        " try:return f()\n"
+        " except Exception:return\n";
     type_str = mp_load_global(MP_QSTR_str);
     type_int = mp_load_global(MP_QSTR_int);
     type_float = mp_load_global(MP_QSTR_float);
     type_bool = mp_load_global(MP_QSTR_bool);
+    type_list = mp_load_global(MP_QSTR_list);
+    type_tuple = mp_load_global(MP_QSTR_tuple);
     callable = mp_load_global(MP_QSTR_callable);
 
     mp_obj_t dict = mp_obj_new_dict(1);
@@ -688,6 +806,7 @@ void form_init(void)
     mp_call_function_n_kw(mp_load_global(MP_QSTR_exec), 2, 0, args);
     try = mp_obj_subscr(dict, mp_obj_new_str("t", 1), MP_OBJ_SENTINEL);
     result = mp_obj_subscr(dict, mp_obj_new_str("r", 1), MP_OBJ_SENTINEL);
+    value_of = mp_obj_subscr(dict, mp_obj_new_str("v", 1), MP_OBJ_SENTINEL);
     mp_store_global(MP_QSTR__try, dict);
 
     mp_store_global(MP_QSTR_form, MP_OBJ_FROM_PTR(&form_obj));

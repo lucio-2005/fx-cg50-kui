@@ -16,6 +16,8 @@ enum { NO_MENU, ROW_MENU, COLUMN_MENU };
 typedef struct {
     py_screen_t py;             /* selected and column are the cell */
     mp_obj_t title, rows, columns, type, changed, message;
+    unsigned int form;          /* with this matrix, or 0, and its key there */
+    mp_obj_t key;
     int width;                  /* in letters, or 0 */
     int resize;
     int first, left;            /* first visible row and column */
@@ -363,11 +365,14 @@ static void table_draw(ui_screen_t *base)
 
 /*** Keys ***/
 
-static void tell(mp_obj_t changed, mp_obj_t row, mp_obj_t column)
+/* The screen may be closed after this */
+static void tell(table_t *s, mp_obj_t row, mp_obj_t column)
 {
     mp_obj_t args[2] = { row, column };
-    if(changed != mp_const_none)
-        mp_call_function_n_kw(changed, 2, 0, args);
+    if(s->form)
+        form_changed(s->form, s->key);
+    else if(s->changed != mp_const_none)
+        mp_call_function_n_kw(s->changed, 2, 0, args);
 }
 
 /* What new cells have */
@@ -381,7 +386,7 @@ static mp_obj_t empty_value(field_t const *f)
     }
     if(f->kind == CUSTOM && f->unit)
         return mp_obj_new_float_from_d(0);
-    if(f->kind == BUTTON || f->kind == CUSTOM)
+    if(f->kind == BUTTON || f->kind == CUSTOM || f->kind == MATRIX)
         return none;
     return mp_call_function_n_kw(f->type, 0, 0, &none);
 }
@@ -426,8 +431,7 @@ static void change_size(table_t *s, int action)
         }
         if(action == 2) s->py.column = at + 1;
     }
-    /* The screen may be closed after this */
-    tell(s->changed, mp_const_none, mp_const_none);
+    tell(s, mp_const_none, mp_const_none);
 }
 
 static void move(table_t *s, int down, int right, int n, int m)
@@ -468,9 +472,8 @@ static void finish(table_t *s, field_t const *f, int key, int n, int m)
     else move(s, key == PORT_KEY_DOWN ? 1 : -1, 0, n, m);
     if(same)
         return;
-    mp_obj_t changed = s->changed;
     set_cell(s->rows, row, column, value);
-    tell(changed, mp_obj_new_int(row), mp_obj_new_int(column));
+    tell(s, mp_obj_new_int(row), mp_obj_new_int(column));
 }
 
 static int table_key(ui_screen_t *base, int key)
@@ -538,7 +541,7 @@ static int table_key(ui_screen_t *base, int key)
     }
     if(row >= n || column >= m || key == PORT_KEY_EXIT)
         return 0;
-    if(f.kind == BUTTON)
+    if(f.kind == BUTTON || f.kind == MATRIX)
         return 0;
 
     mp_obj_t value = get_cell(s->rows, row, column);
@@ -554,9 +557,8 @@ static int table_key(ui_screen_t *base, int key)
             mp_obj_get_array(f.type, &size, &options);
             value = options[(i + 1) % count];
         }
-        mp_obj_t changed = s->changed;
         set_cell(s->rows, row, column, value);
-        tell(changed, mp_obj_new_int(row), mp_obj_new_int(column));
+        tell(s, mp_obj_new_int(row), mp_obj_new_int(column));
         return 1;
     }
 
@@ -578,6 +580,32 @@ static int table_key(ui_screen_t *base, int key)
     if(change && f.kind == TEXT)
         s->edit.alpha = 2;
     return s->editing = change || ui_edit_key(&s->edit, key);
+}
+
+static void start(table_t *s, mp_obj_t title, mp_obj_t rows, mp_obj_t type)
+{
+    memset(s, 0, sizeof *s);
+    s->py.base.draw = table_draw;
+    s->py.base.key = table_key;
+    s->py.base.timer = screen_timer;
+    s->py.base.typing = 1;
+    s->py.column = 1;
+    s->py.fkeys = mp_const_empty_tuple;
+    s->title = title;
+    s->rows = rows;
+    s->type = type;
+    s->columns = s->changed = mp_const_none;
+}
+
+void table_open(mp_obj_t title, mp_obj_t rows, mp_obj_t type, unsigned int form,
+    mp_obj_t key)
+{
+    table_t s;
+    start(&s, title, rows, form ? type : mp_const_none);
+    s.form = form;
+    s.key = key;
+    s.resize = form != 0;
+    screen_open(&s, sizeof s);
 }
 
 /* table(title, rows, columns=None, type=None, changed=None, fkeys=(),
@@ -620,17 +648,9 @@ static mp_obj_t table(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
     }
 
     table_t s;
-    memset(&s, 0, sizeof s);
-    s.py.base.draw = table_draw;
-    s.py.base.key = table_key;
-    s.py.base.timer = screen_timer;
-    s.py.base.typing = 1;
-    s.py.column = 1;
+    start(&s, arg[0].u_obj, rows, arg[3].u_obj);
     s.py.fkeys = arg[5].u_obj;
-    s.title = arg[0].u_obj;
-    s.rows = rows;
     s.columns = columns;
-    s.type = arg[3].u_obj;
     s.changed = arg[4].u_obj;
     s.resize = resize;
     s.width = width;

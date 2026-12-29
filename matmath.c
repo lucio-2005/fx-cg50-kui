@@ -429,6 +429,11 @@ static mp_obj_t mat_latex(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(mat_latex_obj, 1, mat_latex);
 
+mp_obj_t matrix_latex(mp_obj_t matrix)
+{
+    return call1(MP_OBJ_FROM_PTR(&mat_latex_obj), matrix);
+}
+
 void matmath_init(void)
 {
     mp_obj_t none = mp_const_none;

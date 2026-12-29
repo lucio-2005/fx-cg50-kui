@@ -64,13 +64,15 @@ static inline int is_type(mp_obj_t obj, mp_obj_t type)
 }
 
 /* A type of value that can be shown and typed, in form.c */
-enum { BUTTON, TEXT, INT, DECIMAL, SWITCH, CHOICE, CUSTOM, RESULT };
+enum { BUTTON, TEXT, INT, DECIMAL, SWITCH, CHOICE, CUSTOM, MATRIX,
+    RESULT };
 typedef struct {
     int kind;
     mp_obj_t label;
     mp_obj_t key;               /* or the function of a button or result */
     mp_obj_t type;
     char const *unit;           /* NULL if it isn't shown as a formula */
+    int matrix;                 /* also for a RESULT. The type is [type of cells] */
 } field_t;
 /* Set the kind, type and unit, or raise an exception if there's no such type */
 void type_read(field_t *f, mp_obj_t type);
@@ -83,6 +85,17 @@ int type_edit(ui_edit_t *e, char const *text, int length, field_t const *f);
 /* Read what was typed. Returns 0 if it isn't possible, and then *value is a
    message. This can call a function of the app, which can free [e]. */
 int type_typed(ui_edit_t *e, field_t const *f, mp_obj_t *value);
+
+/* Open a table for a matrix of a form, which changes values[key]. If [form] is 0,
+   it can't be changed. */
+void table_open(mp_obj_t title, mp_obj_t rows, mp_obj_t type, unsigned int form,
+    mp_obj_t key);
+/* Tell a form that a matrix has changed */
+void form_changed(unsigned int form, mp_obj_t key);
+/* LaTeX for a matrix */
+mp_obj_t matrix_latex(mp_obj_t matrix);
+/* Draw a formula in the middle between two lines, if it fits */
+void formula_between(char const *latex, int y1, int y2);
 
 /* Add the functions of form.c, dialog.c, files.c, graph.c, eng.c, table.c and
    matmath.c, when the module is imported */
