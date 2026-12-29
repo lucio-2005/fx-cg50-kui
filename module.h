@@ -51,6 +51,10 @@ typedef struct {
 void pick_draw(ui_screen_t *base);
 int pick_key(ui_screen_t *base, int key);
 
+/* Call one of the functions in a dictionary, with the same arguments */
+mp_obj_t forward(mp_obj_t functions, qstr name, size_t n_args,
+    mp_obj_t const *args, mp_map_t *kw_args);
+
 /* Python's types */
 extern mp_obj_t type_str, type_int;
 static inline int is_type(mp_obj_t obj, mp_obj_t type)
@@ -58,8 +62,9 @@ static inline int is_type(mp_obj_t obj, mp_obj_t type)
     return MP_OBJ_FROM_PTR(mp_obj_get_type(obj)) == type;
 }
 
-/* Add the functions of form.c, dialog.c, files.c and graph.c, when the module is imported */
+/* Add the functions of form.c, dialog.c, files.c, graph.c and eng.c, when the module is imported */
 void form_init(void);
 void dialog_init(void);
 void files_init(void);
 void graph_init(void);
+void eng_init(void);

@@ -153,12 +153,13 @@ void ui_button(int row, char const *str, int selected)
 }
 
 int ui_field(int row, char const *label, int column, char const *value,
-    int selected, int editing, int *x, int *y)
+    char mark, int selected, int editing, int *x, int *y)
 {
     char part[40];
     int step = fonts[UI_LARGE]->width + fonts[UI_LARGE]->gap;
     int color = selected ? WHITE : BLACK, n = 0;
     int letters = 37 - column - 1;
+    char colon[2] = { mark, 0 };
 
     *x = 4 + step * (column + 1);
     *y = UI_TOP + 24 * row + 6;
@@ -167,7 +168,7 @@ int ui_field(int row, char const *label, int column, char const *value,
         if(!inside(*label)) part[n++] = *label;
     part[n] = 0;
     ui_text(UI_LARGE, 4, *y, 0, color, part);
-    ui_text(UI_LARGE, *x - step, *y, 0, color, ":");
+    ui_text(UI_LARGE, *x - step, *y, 0, color, colon);
     if(editing)
     {
         ui_box(*x - 1, *y - 4, 375, *y + 15, WHITE);

@@ -86,7 +86,8 @@ static int has_prefix(char const *unit)
 static int choose_prefix(int e, char const *unit)
 {
     if((!*unit || !has_prefix(unit)) && e >= -4 && e <= 5) return 0;
-    if(has_prefix(unit) && e >= -18 && e < 21) return floor3(e);
+    /* Not P and E: they look like pico and an exponent when they're typed */
+    if(has_prefix(unit) && e >= -18 && e < 15) return floor3(e);
     return 99;
 }
 
@@ -122,12 +123,13 @@ static void write(char *text, int negative, uint32_t n, int exp, int e,
         if(e >= 10) *text++ = '0' + e / 10 % 10;
         *text++ = '0' + e % 10;
     }
-    else if(prefix) *text++ = "afpnum kMGTPE"[prefix / 3 + 6];
+    else if(prefix) *text++ = "afpnum kMGT"[prefix / 3 + 6];
     for(int i = 0; i < 8 && unit[i]; i++) *text++ = unit[i];
     *text = 0;
 }
 
-void num_format(char text[NUM_TEXT], double v, int digits, char const *unit)
+void num_format(char text[NUM_TEXT], double v, int digits, int strip,
+    char const *unit)
 {
     double a = num_abs(v);
     if(!num_finite(v))
@@ -147,7 +149,8 @@ void num_format(char text[NUM_TEXT], double v, int digits, char const *unit)
     uint32_t n = (uint32_t)(a * power(digits - 1 - e) + 0.5);
     if(n < limit / 10) n = (uint32_t)(a * power(digits - 1 - --e) + 0.5);
     if(n >= limit) n = (n + 5) / 10, e++;
-    write(text, v < 0, n, e - digits + 1, e, choose_prefix(e, unit), 0, unit);
+    write(text, v < 0, n, e - digits + 1, e, choose_prefix(e, unit), strip,
+        unit);
 }
 
 void num_ticks(num_ticks_t *t, double lo, double hi, int max)

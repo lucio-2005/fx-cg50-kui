@@ -4,29 +4,33 @@
 #include <string.h>
 #include "core/edit.h"
 
-enum { BUTTON, TEXT, INT, DECIMAL, SWITCH, CHOICE, CUSTOM };
+enum { BUTTON, TEXT, INT, DECIMAL, SWITCH, CHOICE, CUSTOM, RESULT };
 
 typedef struct {
     int kind;
     mp_obj_t label;
-    mp_obj_t key;               /* or the button's function */
+    mp_obj_t key;               /* or the function of a button or result */
     mp_obj_t type;
+    int number;                 /* type numbers, with CUSTOM */
 } field_t;
 
 typedef struct {
     py_screen_t py;
     mp_obj_t title, fields, values, changed;
+    /* Function that calculates one of the values, and its key, or 0 */
+    mp_obj_t find, unknown;
     /* Shown over the form until a key is pressed, or 0 */
     mp_obj_t message;
     int first;
     int editing;
+    int old;                    /* editing started from the current value */
     ui_edit_t edit;
 } form_t;
 
 /* Python's types, and a function that catches errors, as C can't. They're also
    in the module's globals or in the firmware, so that they aren't freed. */
 mp_obj_t type_str, type_int;
-static mp_obj_t type_float, type_bool, try;
+static mp_obj_t type_float, type_bool, callable, try, result;
 
 /* Read one of the fields and return how many there are */
 static int get_field(mp_obj_t fields, int i, field_t *f)
@@ -48,6 +52,8 @@ static int get_field(mp_obj_t fields, int i, field_t *f)
         return n;
 
     f->type = field[2];
+    f->number = 0;
+    int calculated = mp_obj_is_true(call1(callable, f->key));
     if(f->type == type_str) f->kind = TEXT;
     else if(f->type == type_int) f->kind = INT;
     else if(f->type == type_float) f->kind = DECIMAL;
@@ -59,11 +65,15 @@ static int get_field(mp_obj_t fields, int i, field_t *f)
         if(!options)
             mp_raise_ValueError(MP_ERROR_TEXT("choice without options"));
         f->kind = is_type(option[0], type_str) ? CHOICE : CUSTOM;
-        if(f->kind == CUSTOM && options != 2)
+        if(f->kind == CUSTOM && options != 2 && options != 3)
             mp_raise_ValueError(MP_ERROR_TEXT("need functions format and parse"));
         for(size_t k = 0; f->kind == CHOICE && k < options; k++)
             mp_obj_str_get_str(option[k]);
+        /* A third value is for typing calculations */
+        f->number = options == 3 && mp_obj_is_true(option[2]);
     }
+    if(calculated)
+        f->kind = RESULT;
     return n;
 }
 
@@ -75,9 +85,15 @@ static mp_obj_t get_value(mp_obj_t values, field_t const *f)
 /* The value as a Python string. This can call a function of the app. */
 static mp_obj_t get_text(mp_obj_t values, field_t const *f)
 {
-    mp_obj_t value = get_value(values, f), *functions;
+    mp_obj_t *functions;
     size_t n;
 
+    if(f->kind == RESULT) {
+        /* If there's an error, such as a division by 0, it's "-" */
+        mp_obj_t args[2] = { f->key, f->type };
+        return mp_call_function_n_kw(result, 2, 0, args);
+    }
+    mp_obj_t value = get_value(values, f);
     if(f->kind == SWITCH) {
         int on = mp_obj_is_true(value);
         return mp_obj_new_str(on ? "On" : "Off", on ? 2 : 3);
@@ -104,6 +120,19 @@ static int get_option(mp_obj_t values, field_t const *f, int *count)
             return i;
     }
     return -1;
+}
+
+/* Can the app calculate this one? */
+static int can_find(form_t const *s, field_t const *f)
+{
+    return s->find != mp_const_none && (f->kind == INT || f->kind == DECIMAL
+        || f->kind == CUSTOM);
+}
+
+static int is_unknown(form_t const *s, field_t const *f)
+{
+    return s->unknown && f->kind != BUTTON && f->kind != RESULT
+        && mp_obj_is_true(mp_binary_op(MP_BINARY_OP_EQUAL, s->unknown, f->key));
 }
 
 /*** Drawing ***/
@@ -156,8 +185,9 @@ static void form_draw(ui_screen_t *base)
             n = get_field(fields, -1, &f);
         }
         port_draw();
-        int letters = ui_field(row, label, column, text, i == selected, editing,
-            &x, &y);
+        char mark = f.kind == RESULT || is_unknown(s, &f) ? '=' : ':';
+        int letters = ui_field(row, label, column, text, mark, i == selected,
+            editing, &x, &y);
         if(editing)
             ui_edit_draw(&s->edit, x, y, letters);
     }
@@ -182,32 +212,63 @@ static void form_draw(ui_screen_t *base)
             labels[i] = mp_obj_str_get_str(option[i]);
         ui_fkeys(labels);
     }
-    else
+    else {
         fkeys_draw(s->py.fkeys);
+        if(can_find(s, &f)) {
+            labels[0] = "FIND";
+            ui_fkeys(labels);
+        }
+    }
     if(s->message)
         ui_message(mp_obj_str_get_str(s->message));
 }
 
 /*** Keys ***/
 
-/* Change a value and tell the app. The form may not exist after this. */
-static void store(form_t *s, field_t const *f, mp_obj_t value)
-{
-    mp_obj_t changed = s->changed, key = f->key;
-    mp_obj_subscr(s->values, key, value);
-    if(changed != mp_const_none)
-        call1(changed, key);
-}
-
 static void message(form_t *s, char const *str)
 {
     s->message = mp_obj_new_str(str, strlen(str));
 }
 
+/* Let the app calculate the unknown. Returns 0 if the form was closed. */
+static int calculate(form_t *s)
+{
+    unsigned int id = s->py.base.id;
+    mp_obj_t args[2] = { s->find, s->unknown }, *values;
+    size_t n;
+
+    if(!s->unknown)
+        return 1;
+    mp_obj_get_array(mp_call_function_n_kw(try, 2, 0, args), &n, &values);
+    if(!ui_exists(id))
+        return 0;
+    if(mp_obj_is_true(values[0]))
+        mp_obj_subscr(s->values, s->unknown, values[1]);
+    else if(mp_obj_is_true(values[1]))
+        s->message = values[1];
+    else
+        message(s, "This isn't possible");
+    return 1;
+}
+
+/* Change a value and tell the app. The form may not exist after this. */
+static void store(form_t *s, field_t const *f, mp_obj_t value)
+{
+    mp_obj_t changed = s->changed, key = f->key;
+    mp_obj_subscr(s->values, key, value);
+    /* A value that was typed isn't the unknown any more */
+    if(is_unknown(s, f))
+        s->unknown = 0;
+    if(!calculate(s))
+        return;
+    if(changed != mp_const_none)
+        call1(changed, key);
+}
+
 static int edit_kind(field_t const *f)
 {
     return f->kind == INT ? UI_EDIT_INT : f->kind == DECIMAL ? UI_EDIT_DECIMAL :
-        UI_EDIT_TEXT;
+        f->number ? UI_EDIT_NUMBER : UI_EDIT_TEXT;
 }
 
 /* Start typing, from the current value or from nothing */
@@ -226,6 +287,7 @@ static int start(form_t *s, field_t const *f, int empty)
         message(s, "Too long to change here");
         return 0;
     }
+    s->old = !empty;
     return 1;
 }
 
@@ -234,20 +296,32 @@ static void finish(form_t *s, field_t const *f, int move, int n)
 {
     unsigned int id = s->py.base.id;
     mp_obj_t text = mp_obj_new_str(s->edit.text, s->edit.len);
-    mp_obj_t value = text, *result, *functions;
+    mp_obj_t value = text, *answer, *functions;
     size_t size;
 
+    /* If nothing changed, keep the value: its text may be rounded */
+    if(s->old) {
+        mp_obj_t before = get_text(s->values, f);
+        if(!ui_exists(id))
+            return;
+        if(mp_obj_is_true(mp_binary_op(MP_BINARY_OP_EQUAL, before, text))) {
+            s->editing = 0;
+            if(s->py.selected + move >= 0 && s->py.selected + move < n)
+                s->py.selected += move;
+            return;
+        }
+    }
     if(f->kind != TEXT) {
         mp_obj_t args[2] = { f->type, text };
         if(f->kind == CUSTOM) {
             mp_obj_get_array(f->type, &size, &functions);
             args[0] = functions[1];
         }
-        mp_obj_get_array(mp_call_function_n_kw(try, 2, 0, args), &size, &result);
+        mp_obj_get_array(mp_call_function_n_kw(try, 2, 0, args), &size, &answer);
         if(!ui_exists(id))
             return;
-        value = result[1];
-        if(!mp_obj_is_true(result[0])) {
+        value = answer[1];
+        if(!mp_obj_is_true(answer[0])) {
             if(f->kind == INT)
                 message(s, "This isn't a whole number");
             else if(f->kind == DECIMAL)
@@ -305,6 +379,16 @@ static int form_key(ui_screen_t *base, int key)
     int next = key == PORT_KEY_EXE || key == PORT_KEY_RIGHT ? 1 :
         key == PORT_KEY_LEFT ? -1 : 0;
 
+    if(f.kind == RESULT)
+        return fkeys_key(s->py.fkeys, key);
+    if(fkey == 0 && can_find(s, &f)) {
+        mp_obj_t before = s->unknown;
+        s->unknown = f.key;
+        /* If it isn't possible for this one, nothing changes */
+        if(calculate(s) && s->message)
+            s->unknown = before;
+        return 1;
+    }
     if(f.kind == BUTTON) {
         if(key != PORT_KEY_EXE)
             return fkeys_key(s->py.fkeys, key);
@@ -360,23 +444,25 @@ static int form_key(ui_screen_t *base, int key)
     return s->editing = ui_edit_key(&s->edit, key);
 }
 
-/* form(title, fields, values, changed=None, fkeys=()): open a screen with
-   fields. Each one is (label, key, type) for values[key], or (label, function)
-   for a button. */
+/* form(title, fields, values, changed=None, fkeys=(), find=None): open a screen
+   with fields. Each one is (label, key, type) for values[key], (label, function,
+   type) for a result or (label, function) for a button. find(key) calculates one
+   of the values from the others. */
 static mp_obj_t form(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
 {
-    mp_arg_t const allowed[5] = {
+    mp_arg_t const allowed[6] = {
         { MP_QSTR_title, MP_ARG_REQUIRED | MP_ARG_OBJ, { 0 } },
         { MP_QSTR_fields, MP_ARG_REQUIRED | MP_ARG_OBJ, { 0 } },
         { MP_QSTR_values, MP_ARG_REQUIRED | MP_ARG_OBJ, { 0 } },
         { MP_QSTR_changed, MP_ARG_OBJ, { .u_obj = mp_const_none } },
         { MP_QSTR_fkeys, MP_ARG_OBJ, { .u_obj = mp_const_empty_tuple } },
+        { MP_QSTR_find, MP_ARG_OBJ, { .u_obj = mp_const_none } },
     };
-    mp_arg_val_t arg[5];
+    mp_arg_val_t arg[6];
     field_t f = { 0 };
     size_t length;
 
-    mp_arg_parse_all(n_args, args, kw_args, 5, allowed, arg);
+    mp_arg_parse_all(n_args, args, kw_args, 6, allowed, arg);
     mp_obj_str_get_str(arg[0].u_obj);
     fkeys_check(arg[4].u_obj);
 
@@ -385,7 +471,7 @@ static mp_obj_t form(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
     int n = get_field(arg[1].u_obj, -1, &f);
     for(int i = 0; i < n; i++) {
         get_field(arg[1].u_obj, i, &f);
-        if(f.kind == BUTTON || f.kind == CUSTOM
+        if(f.kind == BUTTON || f.kind == CUSTOM || f.kind == RESULT
             || call1(get, f.key) != mp_const_none)
             continue;
         mp_obj_t value, *options;
@@ -416,6 +502,7 @@ static mp_obj_t form(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
     s.fields = arg[1].u_obj;
     s.values = values;
     s.changed = arg[3].u_obj;
+    s.find = arg[5].u_obj;
     screen_open(&s, sizeof s);
     return mp_const_none;
 }
@@ -480,14 +567,15 @@ static mp_obj_t ask(size_t n_args, mp_obj_t const *args)
     s.form.py.base.timer = screen_timer;
     s.form.py.base.typing = 1;
     s.form.py.base.window = 1;
-    s.form.changed = mp_const_none;
+    s.form.changed = s.form.find = mp_const_none;
+    s.form.old = !empty;
     s.text = args[0];
     s.result = mp_const_none;
     field[0] = mp_obj_new_tuple(3, field);
     s.form.fields = mp_obj_new_tuple(1, field);
     s.form.values = mp_obj_new_dict(1);
     get_field(s.form.fields, 0, &f);
-    if(f.kind == SWITCH || f.kind == CHOICE)
+    if(f.kind == SWITCH || f.kind == CHOICE || f.kind == RESULT)
         mp_raise_ValueError(MP_ERROR_TEXT("use confirm() or pick() for this"));
 
     /* The text to start with. This may call a function of the app. */
@@ -504,12 +592,12 @@ static mp_obj_t ask(size_t n_args, mp_obj_t const *args)
         s.form.edit.alpha = 2;
     s.form.editing = 1;
 
-    mp_obj_t result = mp_const_none;
+    mp_obj_t answer = mp_const_none;
     if(screen_wait(&s, sizeof s)) {
-        result = ((ask_t *)ui_top())->result;
+        answer = ((ask_t *)ui_top())->result;
         ui_back();
     }
-    return result;
+    return answer;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(ask_obj, 1, 3, ask);
 
@@ -518,17 +606,24 @@ void form_init(void)
     static char const code[] =
         "def t(f,x):\n"
         " try:return True,f(x)\n"
-        " except Exception as e:return False,str(e)\n";
+        " except Exception as e:return False,str(e)\n"
+        "def r(f,t):\n"
+        " try:\n"
+        "  v=f()\n"
+        "  return t[0](v) if isinstance(t,(tuple,list)) and callable(t[0]) else str(v)\n"
+        " except Exception:return '-'\n";
     type_str = mp_load_global(MP_QSTR_str);
     type_int = mp_load_global(MP_QSTR_int);
     type_float = mp_load_global(MP_QSTR_float);
     type_bool = mp_load_global(MP_QSTR_bool);
+    callable = mp_load_global(MP_QSTR_callable);
 
     mp_obj_t dict = mp_obj_new_dict(1);
     mp_obj_t args[2] = { mp_obj_new_str(code, sizeof code - 1), dict };
     mp_call_function_n_kw(mp_load_global(MP_QSTR_exec), 2, 0, args);
     try = mp_obj_subscr(dict, mp_obj_new_str("t", 1), MP_OBJ_SENTINEL);
-    mp_store_global(MP_QSTR__try, try);
+    result = mp_obj_subscr(dict, mp_obj_new_str("r", 1), MP_OBJ_SENTINEL);
+    mp_store_global(MP_QSTR__try, dict);
 
     mp_store_global(MP_QSTR_form, MP_OBJ_FROM_PTR(&form_obj));
     mp_store_global(MP_QSTR_ask, MP_OBJ_FROM_PTR(&ask_obj));

@@ -67,6 +67,40 @@ static char character(ui_edit_t const *e, int key)
     return e->lower && c >= 'A' && c <= 'Z' ? c + 32 : c;
 }
 
+static void insert_text(ui_edit_t *e, char const *text)
+{
+    while(*text) insert(e, *text++);
+}
+
+/* What the keys type in calculations, where it's different */
+static int number_key(ui_edit_t *e, int key)
+{
+    static struct { uint8_t key; char plain[6], shifted[6]; } const keys[] = {
+        { PORT_KEY_XOT, "", "<" },
+        { PORT_KEY_LOG, "log(", "10^(" },
+        { PORT_KEY_LN, "ln(", "exp(" },
+        { PORT_KEY_SIN, "sin(", "asin(" },
+        { PORT_KEY_COS, "cos(", "acos(" },
+        { PORT_KEY_TAN, "tan(", "atan(" },
+        { PORT_KEY_SQUARE, "^2", "sqrt(" },
+        { PORT_KEY_EXP, "e", "pi" },
+    };
+    for(int i = 0; i < 6; i++)
+    {
+        if(key != PORT_KEY_F1 + i) continue;
+        insert(e, "pnumkM"[i]);
+        return 1;
+    }
+    for(int i = 0; i < (int)(sizeof keys / sizeof *keys); i++)
+    {
+        if(key != keys[i].key) continue;
+        insert_text(e, e->shift ? keys[i].shifted : keys[i].plain);
+        e->shift = 0;
+        return 1;
+    }
+    return 0;
+}
+
 static int symbol_key(ui_edit_t *e, int key)
 {
     int s = e->symbol;
@@ -105,7 +139,7 @@ int ui_edit_key(ui_edit_t *e, int key)
         return 1;
     }
 
-    if(e->kind != UI_EDIT_TEXT)
+    if(e->kind == UI_EDIT_INT || e->kind == UI_EDIT_DECIMAL)
     {
         char c = character(e, key);
         if(!c || !strchr(e->kind == UI_EDIT_INT ? "0123456789+-" :
@@ -127,6 +161,7 @@ int ui_edit_key(ui_edit_t *e, int key)
         e->shift = 0;
         return 1;
     }
+    if(e->kind == UI_EDIT_NUMBER && !e->alpha && number_key(e, key)) return 1;
     if(key == PORT_KEY_F5)
     {
         e->lower = !e->lower;
@@ -171,9 +206,13 @@ void ui_edit_extras(ui_edit_t const *e)
     static char const labels[][8] = { "A<>a", ">CHAR" };
     char const *fkeys[6] = { 0 };
 
-    if(e->kind != UI_EDIT_TEXT) return;
+    static char const prefixes[][2] = { "p", "n", "u", "m", "k", "M" };
+
+    if(e->kind == UI_EDIT_INT || e->kind == UI_EDIT_DECIMAL) return;
     fkeys[4] = labels[0];
     fkeys[5] = labels[1];
+    for(int i = 0; e->kind == UI_EDIT_NUMBER && i < 6; i++)
+        fkeys[i] = prefixes[i];
     ui_fkeys(fkeys);
 
     /* Filled if it's locked */

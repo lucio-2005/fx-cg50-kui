@@ -439,5 +439,5 @@ void plot_text(char text[NUM_TEXT], plot_t const *p, int axis, double value)
         for(double span = a->hi - a->lo; span < 0.1 && digits < 8; span *= 10)
             digits++;
     }
-    num_format(text, value, digits, a->unit);
+    num_format(text, value, digits, 0, a->unit);
 }

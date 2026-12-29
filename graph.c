@@ -734,7 +734,8 @@ static mp_obj_t limit(mp_obj_t value)
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(limit_obj, limit);
 
-/* si(value, digits=4, unit="") -> str: text such as "3.142kV" */
+/* si(value, digits=4, unit="", short=False) -> str: text such as "3.142kV". If
+   it's short, zeros at the end are left out. */
 static mp_obj_t si(size_t n_args, mp_obj_t const *args)
 {
     char text[NUM_TEXT];
@@ -743,10 +744,10 @@ static mp_obj_t si(size_t n_args, mp_obj_t const *args)
     char const *unit = n_args > 2 ? mp_obj_str_get_str(args[2]) : "";
     if(digits < 1 || digits > 8)
         mp_raise_ValueError(MP_ERROR_TEXT("digits must be from 1 to 8"));
-    num_format(text, v, digits, unit);
+    num_format(text, v, digits, n_args > 3 && mp_obj_is_true(args[3]), unit);
     return mp_obj_new_str(text, strlen(text));
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(si_obj, 1, 3, si);
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(si_obj, 1, 4, si);
 
 /*** For the Python code ***/
 
@@ -1142,12 +1143,11 @@ static void start_code(void)
 }
 
 /* Call one of the Python functions with the same arguments */
-static mp_obj_t forward(qstr name, size_t n_args, mp_obj_t const *args,
-    mp_map_t *kw_args)
+mp_obj_t forward(mp_obj_t functions, qstr name, size_t n_args,
+    mp_obj_t const *args, mp_map_t *kw_args)
 {
     mp_obj_t all[24];
     size_t n = n_args, names = 0;
-    start_code();
     if(n_args + 2 * kw_args->used > 24)
         mp_raise_TypeError(MP_ERROR_TEXT("too many arguments"));
     for(size_t i = 0; i < n_args; i++)
@@ -1160,28 +1160,31 @@ static mp_obj_t forward(qstr name, size_t n_args, mp_obj_t const *args,
         all[n++] = e->value;
         names++;
     }
-    return mp_call_function_n_kw(mp_obj_subscr(code_dict, MP_OBJ_NEW_QSTR(name),
+    return mp_call_function_n_kw(mp_obj_subscr(functions, MP_OBJ_NEW_QSTR(name),
         MP_OBJ_SENTINEL), n_args, names, all);
 }
 
 /* plot(title, x, curves, name="x", unit="", log="", y=None) */
 static mp_obj_t plot(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
 {
-    return forward(MP_QSTR_plot, n_args, args, kw_args);
+    start_code();
+    return forward(code_dict, MP_QSTR_plot, n_args, args, kw_args);
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(plot_obj, 0, plot);
 
 /* smith(title, curves, x=None, name="f", unit="Hz", z0=50, kind="z") */
 static mp_obj_t smith(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
 {
-    return forward(MP_QSTR_smith, n_args, args, kw_args);
+    start_code();
+    return forward(code_dict, MP_QSTR_smith, n_args, args, kw_args);
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(smith_obj, 0, smith);
 
 /* polar(title, curves, x=None, name="x", unit="", top=None) */
 static mp_obj_t polar(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
 {
-    return forward(MP_QSTR_polar, n_args, args, kw_args);
+    start_code();
+    return forward(code_dict, MP_QSTR_polar, n_args, args, kw_args);
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(polar_obj, 0, polar);
 

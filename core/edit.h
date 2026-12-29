@@ -5,7 +5,8 @@
 /* Longest text, in bytes */
 #define UI_TEXT 255
 
-enum { UI_EDIT_TEXT, UI_EDIT_INT, UI_EDIT_DECIMAL };
+/* UI_EDIT_NUMBER is for calculations with prefixes, such as sqrt(2)*4.7k */
+enum { UI_EDIT_TEXT, UI_EDIT_INT, UI_EDIT_DECIMAL, UI_EDIT_NUMBER };
 
 typedef struct
 {

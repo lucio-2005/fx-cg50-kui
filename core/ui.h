@@ -58,11 +58,11 @@ void ui_scrollbar(int first, int shown, int total);
 void ui_line(int row, char const *str, int selected, int color);
 /* Line that does something when it's opened */
 void ui_button(int row, char const *str, int selected);
-/* Line with "label  :value", where the colon is after [column] letters. If
+/* Line with "label  :value", where [mark] is the colon after [column] letters. If
    [editing] is 1, it leaves an empty box for the value. Returns the number of
    letters that fit there, and sets x and y to its start. */
 int ui_field(int row, char const *label, int column, char const *value,
-    int selected, int editing, int *x, int *y);
+    char mark, int selected, int editing, int *x, int *y);
 
 /* Icon menu, 4 icons per line */
 struct ui_icon

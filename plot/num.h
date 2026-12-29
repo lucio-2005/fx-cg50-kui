@@ -14,8 +14,10 @@ double num_pow10(double v);
 
 #define NUM_TEXT 24
 /* A value with a number of digits, such as "3.142kV". Units without prefixes,
-   like dB, get none. [unit] can have up to 8 letters. */
-void num_format(char text[NUM_TEXT], double v, int digits, char const *unit);
+   like dB, get none. If [strip] is 1, zeros at the end are left out. [unit] can
+   have up to 8 letters. */
+void num_format(char text[NUM_TEXT], double v, int digits, int strip,
+    char const *unit);
 
 /* Round values between two others: n * step * 10^exp, for n from first to
    last. The step is 1, 2 or 5. */
