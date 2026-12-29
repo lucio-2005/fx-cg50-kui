@@ -5,3 +5,4 @@ __pycache__/
 *.mpy
 /examples/toolbox.set
 /examples/tbox/*.pic
+/examples/tbox/*.csv

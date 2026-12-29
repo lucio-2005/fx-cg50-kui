@@ -1,6 +1,6 @@
-# A toolbox for electronics, made with kui. Copy this file, the folder tbox and
+# A demo of kui: small tools that show what the library can do. Copy this file, the folder tbox and
 # kui.mpy to the same place on the calculator, then open this one.
-# Arrows and EXE, or 1 to 9 and A: open a tool   EXIT: back
+# Arrows and EXE, or 1 to 9, A and B: open a tool   EXIT: back
 import kui
 from tbox import shared
 
@@ -22,6 +22,7 @@ kui.menu(shared.settings["name"] or "TOOLBOX", (
   ("Stopwatch", 0xd0c8, r"\Delta t", tool("timer")),
   ("Sketch", 0x9ae0, r"\nabla", tool("sketch")),
   ("Notes", 0x5b5a, r"\sum_i n_i", tool("notes")),
+  ("Matrix", 0x0452, r"\begin{bmatrix}a&b\\c&d\end{bmatrix}", tool("matrix")),
   ("Set up", 0x632c, r"\pm", tool("setup")),
 ))
 # Shows the menu until EXIT closes it. AC/ON also gets to "finally". Writing a
