@@ -3,20 +3,23 @@
 
 /* ---- text ---- */
 
+/* Longest option with its end */
+#define OPTION 9
 /* Words after the direction, for each kind of part. The first one is what it is
    without a word. */
-static char const options[][4][8] = {
+static char const options[][4][OPTION] = {
     [PART_R] = { "zigzag", "box", "var" },
     [PART_L] = { "", "core" },
     [PART_C] = { "", "polar" },
     [PART_V] = { "dc", "ac", "pulse", "battery" },
     [PART_I] = { "dc", "ac" },
-    [PART_D] = { "", "led", "zener" },
+    [PART_D] = { "", "led", "zener", "schottky" },
     [PART_Q] = { "npn", "pnp" },
     [PART_M] = { "nmos", "pmos" },
     [PART_U] = { "" },
     [PART_S] = { "open", "closed" },
     [PART_T] = { "" },
+    [PART_J] = { "njf", "pjf" },
 };
 
 static int is_space(char c)
@@ -40,12 +43,13 @@ static int word(char const **p, char text[12])
     return n;
 }
 
-static int find(char const *text, char const (*list)[8], int n)
+static int find(char const *text, char const *list, int size, int n)
 {
     for(int i = 0; i < n; i++)
-        if(list[i][0] && !strcmp(text, list[i])) return i;
+        if(list[i * size] && !strcmp(text, list + i * size)) return i;
     return -1;
 }
+#define FIND(text, list, n) find(text, list[0], sizeof list[0], n)
 
 /* A position such as 3,1 */
 static int position(char const **p, int8_t *x, int8_t *y)
@@ -76,7 +80,7 @@ static void copy(char *to, char const *from, int max)
     to[n] = 0;
 }
 
-static char const kinds[] = "RLCVIDQMUST";
+static char const kinds[] = "RLCVIDQMUSTJ";
 static char const others[][8] = { "gnd", "vcc", "node", "text" };
 static char const directions[][8] = { "right", "down", "left", "up" };
 
@@ -110,7 +114,7 @@ static char const *read_line(circuit_t *c, char const *p)
     if(c->parts == CIRCUIT_PARTS) return "too many parts";
     part_t *part = &c->part[c->parts];
     memset(part, 0, sizeof *part);
-    int other = find(text, others, 4);
+    int other = FIND(text, others, 4);
     if(other >= 0)
         part->kind = PART_GND + other;
     else
@@ -128,8 +132,8 @@ static char const *read_line(circuit_t *c, char const *p)
     {
         before = p;
         if(!word(&p, text)) break;
-        int direction = find(text, directions, 4);
-        int option = find(text, options[part->kind], 4);
+        int direction = FIND(text, directions, 4);
+        int option = FIND(text, options[part->kind], 4);
         if(direction >= 0 && !(got & 1)) part->direction = direction, got |= 1;
         else if(option >= 0 && !(got & 2)) part->option = option, got |= 2;
         else if(!strcmp(text, "flip") && !(got & 4)) part->flip = 1, got |= 4;
@@ -140,11 +144,31 @@ static char const *read_line(circuit_t *c, char const *p)
         }
     }
     while(is_space(*p)) p++;
+    /* The value is until the first word with =, if there's one */
+    char const *end = p, *params;
+    while(!is_end(*end)) end++;
+    for(params = other < 0 ? p : end; params < end;)
+    {
+        char const *s = params;
+        while(s < end && !is_space(*s) && *s != '=') s++;
+        if(s < end && s > params && *s == '=') break;
+        params = s;
+        while(params < end && *params == '=') params++;
+        while(params < end && !is_space(*params)) params++;
+        while(params < end && is_space(*params)) params++;
+    }
     int n = 0;
-    for(; !is_end(*p) && *p != '\r' && n < CIRCUIT_VALUE - 1; p++)
+    for(; p < params && *p != '\r' && n < CIRCUIT_VALUE - 1; p++)
         part->value[n++] = *p;
     while(n && is_space(part->value[n - 1])) n--;
     part->value[n] = 0;
+    for(n = 0, p = params; p < end && *p != '\r'; p++)
+    {
+        if(n == CIRCUIT_PARAMS - 1) return "too many parameters";
+        part->params[n++] = *p;
+    }
+    while(n && is_space(part->params[n - 1])) n--;
+    part->params[n] = 0;
     c->parts++;
     return NULL;
 }
@@ -215,6 +239,11 @@ int circuit_write(circuit_t const *c, char *text, int max)
             put(&o, " ");
             put(&o, p->value);
         }
+        if(p->params[0])
+        {
+            put(&o, " ");
+            put(&o, p->params);
+        }
         put(&o, "\n");
     }
     for(int i = 0; i < c->wires; i++)
@@ -261,14 +290,16 @@ int circuit_options(int kind)
     return n;
 }
 
-char const *circuit_option(part_t const *p)
+char const *circuit_option(int kind, int option)
 {
-    return p->kind < PART_GND ? options[p->kind][p->option] : "";
+    return kind < PART_GND ? options[kind][option] : "";
 }
 
 char const *circuit_unit(part_t const *p)
 {
     static char const units[][4] = { "ohm", "H", "F", "V", "A" };
+    /* The voltage of a zener diode or supply */
+    if((p->kind == PART_D && p->option == 2) || p->kind == PART_VCC) return "V";
     return p->kind <= PART_I ? units[p->kind] : "";
 }
 
@@ -304,10 +335,10 @@ static int terminals(part_t const *p, int8_t const (**list)[2])
     static int8_t const amplifier[][2] = { { 0, 0 }, { 0, 2 }, { 3, 1 } };
     static int8_t const transformer[][2] = { { 0, 0 }, { 0, 2 }, { 3, 0 }, { 3, 2 } };
     int k = p->kind;
-    *list = k == PART_Q ? transistor : k == PART_M ? mosfet : k == PART_U ? amplifier :
-        k == PART_T ? transformer : two;
-    return k == PART_Q || k == PART_M || k == PART_U ? 3 : k == PART_T ? 4 :
-        k >= PART_NODE ? 0 : k >= PART_GND ? 1 : 2;
+    *list = k == PART_Q || k == PART_J ? transistor : k == PART_M ? mosfet :
+        k == PART_U ? amplifier : k == PART_T ? transformer : two;
+    return k == PART_Q || k == PART_M || k == PART_J || k == PART_U ? 3 :
+        k == PART_T ? 4 : k >= PART_NODE ? 0 : k >= PART_GND ? 1 : 2;
 }
 
 static void set_body(part_t *p)
@@ -319,7 +350,8 @@ static void set_body(part_t *p)
         [PART_I] = { 6, -10, 26, 10 }, [PART_D] = { 10, -7, 22, 7 },
         [PART_Q] = { 6, -13, 16, 13 }, [PART_M] = { 12, -9, 32, 9 },
         [PART_U] = { 8, -4, 44, 36 }, [PART_S] = { 6, -9, 26, 2 },
-        [PART_T] = { 12, -1, 36, 33 }, [PART_GND] = { -7, 0, 7, 11 },
+        [PART_T] = { 12, -1, 36, 33 }, [PART_J] = { 8, -9, 16, 9 },
+        [PART_GND] = { -7, 0, 7, 11 },
         [PART_VCC] = { -7, -8, 7, 0 }, [PART_NODE] = { -3, -3, 3, 3 },
         [PART_TEXT] = { 0, 0, 0, 0 },
     };
@@ -363,10 +395,11 @@ static int covered(circuit_t const *c, rect_t const *r, int self)
         for(int k = 0, n = terminals(p, &list); k < n; k++)
         {
             int u = list[k][0] * CELL, v = list[k][1] * CELL, u2 = u, v2 = v;
-            if(p->kind == PART_Q || p->kind == PART_M)
+            if(p->kind == PART_Q || p->kind == PART_M || p->kind == PART_J)
             {
                 if(k) v2 = v > 0 ? 8 : -8;
-                else u2 = p->kind == PART_Q ? 6 : 12;
+                else u2 = p->kind == PART_Q ? 6 :
+                    p->kind == PART_J ? 8 : 12;
             }
             else if(p->kind < PART_GND) u2 = k && list[k][0] ? u - 12 : 12;
             rect_t lead = turned(p, u, v, u2, v2);
@@ -439,7 +472,8 @@ static void set_labels(circuit_t *c, int i)
     static uint8_t const upright[][2] = { { 2, 2 }, { 3, 3 }, { 3, 2 }, { 0, 0 },
         { 1, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 0, 1 } };
     int is_flat = !(p->direction & 1);
-    if(p->kind == PART_Q || p->kind == PART_M) is_flat = !is_flat;
+    if(p->kind == PART_Q || p->kind == PART_M || p->kind == PART_J)
+        is_flat = !is_flat;
     uint8_t const (*sides)[2] = is_flat ? flat : upright;
     int best = -1, two = p->name[0] && p->value[0];
     for(int k = 0; k < 10; k++)
@@ -552,9 +586,12 @@ void circuit_other_end(part_t const *p, int *x, int *y)
     *y = ty / CELL;
 }
 
-static int between(int v, int a, int b)
+/* Does a wire go through a place? */
+static int is_on(wire_t const *w, int x, int y)
 {
-    return a < b ? v >= a && v <= b : v >= b && v <= a;
+    int x1 = w->x1 < w->x2 ? w->x1 : w->x2, x2 = w->x1 + w->x2 - x1;
+    int y1 = w->y1 < w->y2 ? w->y1 : w->y2, y2 = w->y1 + w->y2 - y1;
+    return x >= x1 && x <= x2 && y >= y1 && y <= y2;
 }
 
 int circuit_wire_at(circuit_t const *c, int x, int y)
@@ -562,7 +599,7 @@ int circuit_wire_at(circuit_t const *c, int x, int y)
     for(int i = c->wires - 1; i >= 0; i--)
     {
         wire_t const *w = &c->wire[i];
-        if(between(x, w->x1, w->x2) && between(y, w->y1, w->y2)) return i;
+        if(is_on(w, x, y)) return i;
     }
     return -1;
 }
@@ -598,6 +635,100 @@ int circuit_connect(circuit_t *c, int x1, int y1, int x2, int y2, int horizontal
     if(first) c->wire[c->wires++] = (wire_t){ x1, y1, x, y, 1, !second };
     if(second) c->wire[c->wires++] = (wire_t){ x, y, x2, y2, !first, 1 };
     return 1;
+}
+
+/* ---- connections ---- */
+
+int circuit_terminals(part_t const *p)
+{
+    int8_t const (*list)[2];
+    return terminals(p, &list);
+}
+
+static int root_of(short const *parent, int i)
+{
+    while(parent[i] != i) i = parent[i];
+    return i;
+}
+
+static void join(short *parent, int a, int b)
+{
+    a = root_of(parent, a);
+    b = root_of(parent, b);
+    /* The first one stays, so that every net has its number from there */
+    if(a < b) parent[b] = a;
+    else parent[a] = b;
+}
+
+int circuit_nets(circuit_t const *c, short net[][CIRCUIT_TERMINALS], place_t *place)
+{
+    /* The ground is first, then the terminals and the wires. A label is like a
+       terminal. */
+    enum { WIRES = 1 + CIRCUIT_PARTS * CIRCUIT_TERMINALS };
+    short parent[CIRCUIT_NETS], number[WIRES];
+    place_t at[WIRES];
+    uint8_t used[WIRES] = { 0 };
+    for(int i = 0; i < CIRCUIT_NETS; i++) parent[i] = i;
+
+    for(int i = 0; i < c->parts; i++)
+    {
+        part_t const *p = &c->part[i];
+        int8_t const (*list)[2];
+        int first = 1 + i * CIRCUIT_TERMINALS, n = terminals(p, &list);
+        if(p->kind == PART_NODE) n = 1;
+        for(int k = 0; k < n; k++)
+        {
+            int x, y;
+            turn(p, list[k][0] * CELL, list[k][1] * CELL, &x, &y);
+            at[first + k] = (place_t){ x / CELL, y / CELL };
+            used[first + k] = 1;
+        }
+        if(p->kind == PART_GND) join(parent, 0, first);
+        if((p->kind != PART_NODE && p->kind != PART_VCC) || !p->value[0]) continue;
+        /* The same label is connected everywhere */
+        for(int k = 0; k < i; k++)
+            if(c->part[k].kind == p->kind && !strcmp(c->part[k].value, p->value))
+                join(parent, first, 1 + k * CIRCUIT_TERMINALS);
+    }
+
+    for(int i = 1; i < WIRES; i++)
+    {
+        if(!used[i]) continue;
+        for(int k = 1; k < i; k++)
+            if(used[k] && at[k].x == at[i].x && at[k].y == at[i].y)
+                join(parent, i, k);
+        for(int k = 0; k < c->wires; k++)
+            if(is_on(&c->wire[k], at[i].x, at[i].y)) join(parent, i, WIRES + k);
+    }
+    for(int i = 0; i < c->wires; i++)
+    {
+        wire_t const *w = &c->wire[i];
+        if(!w->last && i + 1 < c->wires) join(parent, WIRES + i, WIRES + i + 1);
+        /* Wires that only cross aren't connected, so only look at the ends */
+        for(int k = 0; k < c->wires; k++)
+            if((w->first && is_on(&c->wire[k], w->x1, w->y1))
+                || (w->last && is_on(&c->wire[k], w->x2, w->y2)))
+                join(parent, WIRES + i, WIRES + k);
+    }
+
+    /* Wires without a part aren't a net */
+    int count = 0;
+    place[0] = (place_t){ 0, 0 };
+    number[0] = 0;
+    for(int i = 1; i < WIRES; i++) number[i] = -1;
+    for(int i = 1; i < WIRES; i++)
+    {
+        if(!used[i]) continue;
+        /* It's always a terminal, as they're before the wires */
+        int root = root_of(parent, i);
+        if(number[root] < 0)
+        {
+            number[root] = ++count;
+            place[count] = at[i];
+        }
+        net[(i - 1) / CIRCUIT_TERMINALS][(i - 1) % CIRCUIT_TERMINALS] = number[root];
+    }
+    return count;
 }
 
 /* ---- drawing ---- */
@@ -800,6 +931,11 @@ static void draw_part(pen_t const *pen)
             line(pen, 22, -6, 19, -6);
             line(pen, 22, 6, 25, 6);
         }
+        if(option == 3)
+        {
+            PATH(pen, 0, 0, 22,-6, 25,-6, 25,-4);
+            PATH(pen, 0, 0, 22,6, 19,6, 19,4);
+        }
         if(option == 1) for(int i = 0; i < 2; i++)
         {
             line(pen, 14 + 7 * i, -8, 17 + 7 * i, -11);
@@ -817,6 +953,17 @@ static void draw_part(pen_t const *pen)
         /* The emitter is under the collector in npn, and over it in pnp */
         if(option) arrow(pen, 9, -6, -1, 1, 7);
         else arrow(pen, 15, 11, 1, 1, 7);
+        break;
+    case PART_J:
+        line(pen, 0, 0, 8, 0);
+        line(pen, 9, -9, 9, 9);
+        for(int side = -1; side <= 1; side += 2)
+        {
+            line(pen, 9, 6 * side, 16, 6 * side);
+            line(pen, 16, 6 * side, 16, 16 * side);
+        }
+        if(option) arrow(pen, 0, 0, -1, 0, 7);
+        else arrow(pen, 7, 0, 1, 0, 7);
         break;
     case PART_M:
         line(pen, 0, 0, 12, 0);

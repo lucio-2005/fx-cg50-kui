@@ -1,5 +1,6 @@
 /* Drawings of electric circuits from a text with one line for each part, such as
-   "R1 3,1 right 4.7k". Positions are on a grid of 16 pixels. */
+   "R1 3,1 right 4.7k" or "Q1 5,3 right pnp BC557 bf=200". Positions are on a grid
+   of 16 pixels. */
 #pragma once
 #include "core/ui.h"
 
@@ -8,9 +9,10 @@
 #define CIRCUIT_WIRES 128
 #define CIRCUIT_NAME 8
 #define CIRCUIT_VALUE 16
+#define CIRCUIT_PARAMS 88
 
 enum { PART_R, PART_L, PART_C, PART_V, PART_I, PART_D, PART_Q, PART_M, PART_U,
-    PART_S, PART_T, PART_GND, PART_VCC, PART_NODE, PART_TEXT, PART_KINDS };
+    PART_S, PART_T, PART_J, PART_GND, PART_VCC, PART_NODE, PART_TEXT, PART_KINDS };
 
 typedef struct { short x1, y1, x2, y2; } rect_t;
 
@@ -19,6 +21,7 @@ typedef struct {
     uint8_t direction;                  /* 0 right, 1 down, 2 left, 3 up */
     int8_t x, y;                        /* first terminal */
     char name[CIRCUIT_NAME], value[CIRCUIT_VALUE];
+    char params[CIRCUIT_PARAMS];        /* such as bf=200 is=1e-14 */
     /* Set by circuit_layout(), in pixels from the start of the grid */
     rect_t body, name_at, value_at;
 } part_t;
@@ -60,10 +63,19 @@ int circuit_connect(circuit_t *c, int x1, int y1, int x2, int y2, int horizontal
 void circuit_other_end(part_t const *p, int *x, int *y);
 /* Letter of a kind with names, or 0 */
 char circuit_letter(int kind);
+/* What's connected. net[i][k] is the number of the net at terminal k of part i.
+   Net 0 is the ground, and the others are from 1 to the number that's returned.
+   place[n] is where net n has a terminal. */
+#define CIRCUIT_TERMINALS 4
+#define CIRCUIT_NETS (CIRCUIT_PARTS * CIRCUIT_TERMINALS + CIRCUIT_WIRES + 1)
+typedef struct { int8_t x, y; } place_t;
+int circuit_nets(circuit_t const *c, short net[][CIRCUIT_TERMINALS], place_t *place);
+/* Number of terminals of a part */
+int circuit_terminals(part_t const *p);
 /* Give a part the first name that's free, such as R3 */
 void circuit_name(circuit_t const *c, part_t *p);
 /* Number of options that a kind has, and the word of one of them */
 int circuit_options(int kind);
-char const *circuit_option(part_t const *p);
-/* Unit of the value of a part */
+char const *circuit_option(int kind, int option);
+/* Unit of the value of a part, or "" if it's a text */
 char const *circuit_unit(part_t const *p);

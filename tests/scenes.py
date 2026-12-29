@@ -242,7 +242,7 @@ def turned(parts):
   text = ""
   for i, p in enumerate(parts):
     for k, (direction, x, y) in enumerate((("right", 0, 1), ("down", 6, 0), ("left", 12, 1), ("up", 16, 2))):
-      if p[0] in "QMU": x, y = ((0, 1), (7, 0), (12, 1), (17, 2))[k]
+      if p[0] in "QMUJ": x, y = ((0, 1), (7, 0), (12, 1), (17, 2))[k]
       text += "%s %d,%d %s %s\n" % (p.split(" ")[0], x, y + 4 * i, direction, " ".join(p.split(" ")[1:]))
   return circuit(text)
 RLC = """V1 1,1 down pulse 5V
@@ -291,9 +291,10 @@ R2 3,-1 right 10k
 wire 5,-1 7,-1 7,2 6,2
 wire 7,2 8,2
 node 8,2 out"""
+PARTS = "Q1 1,1 right BC547\nM1 5,1 right pmos kp=1m\nD1 1,4 right schottky\nV1 5,4 right pulse 5V period=1m\nS1 9,4 right t=1m\nD2 9,1 right zener 5.1V\nvcc 12,3 Vdd"
 CIRCUITS = [turned(p) for p in (("R1 4.7k", "R2 box 1k", "R3 var 1k"), ("L1 10mH", "L2 core 1H", "C1 1nF"), ("C2 polar 1uF", "D1", "D2 led red"),
   ("D3 zener 5V1", "S1", "S2 closed"), ("V1 5V", "V2 ac 230V", "V3 pulse"), ("V4 battery 9V", "I1 1mA", "I2 ac 1A"),
-  ("Q1", "Q2 pnp BC557", "Q3 flip"), ("M1", "M2 pmos", "M3 flip BS170"), ("U1 LM358",), ("U2 flip",), ("T1 10:1",))]
+  ("Q1", "Q2 pnp BC557", "Q3 flip"), ("M1", "M2 pmos", "M3 flip BS170"), ("U1 LM358",), ("U2 flip",), ("T1 10:1",), ("J1", "J2 pjf 2N5460", "J3 flip"), ("D4 schottky", "R4 1k", "S3"))]
 def schematic(keys, text, values):
   def draw():
     kui.schematic("SCHEMATIC", text, dict(values), None, (("RUN", None),))
@@ -312,8 +313,9 @@ def editor(keys, text=""):
     kui._draw()
     while kui._blocks(): kui.back()
   return draw
-CIRCUITS += [editor(k) for k in ("", "EXE", "F1 UP UP RIGHT EXE F1 F2", "F1 EXE EXE 4 DOT 7 F6", "F1 EXE EXE 1 EXE F2 RIGHT RIGHT DOWN DOWN DOWN", "F1 LEFT EXE EXE LOG")]
-CIRCUITS += [editor(k, RLC) for k in ("RIGHT RIGHT", "F6", "DOWN DOWN RIGHT RIGHT", "F3 LEFT", "DOWN " * 12, "F6 F3")]
+CIRCUITS += [editor(k) for k in ("", "EXE", "F1 DOWN DOWN RIGHT RIGHT RIGHT RIGHT EXE F1 F2", "F1 EXE EXE 4 DOT 7 F6", "F1 EXE EXE 1 EXE F2 RIGHT RIGHT DOWN DOWN DOWN", "F1 DOWN DOWN DOWN RIGHT RIGHT EXE EXE LOG")]
+CIRCUITS += [editor(k, RLC) for k in ("RIGHT RIGHT", "F6", "DOWN DOWN RIGHT RIGHT", "F3 LEFT", "DOWN " * 12, "F6", "F6 F3")]
+CIRCUITS += [editor(k, PARTS) for k in ("EXE", "RIGHT RIGHT RIGHT RIGHT EXE DOWN DOWN 2 DOT 5", "DOWN DOWN DOWN EXE DOWN", "F1 UP")]
 CIRCUITS += [circuit(RLC), circuit(RECTIFIER), circuit(AMPLIFIER), circuit(INVERTER)]
 
 SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS + TABLES + CIRCUITS

@@ -43,9 +43,9 @@ int main(int argc, char **argv)
 {
     static char text[100000];
     static char const *words[] = { "R1", "wire", "gnd", "vcc", "node", "text", "L", "C1",
-        "Vlongname123456789", "I", "D", "Q", "M", "U", "T", "S", "3,1", "0,0", "-5,99", "100,100",
+        "Vlongname123456789", "I", "D", "Q", "M", "U", "T", "S", "J", "3,1", "0,0", "-5,99", "100,100",
         "1000,1", "3,", "right", "up", "left", "down", "flip", "led", "box", "ac", "pnp",
-        "pulse", "battery", "zener", "closed", "var", "polar", "core", "#", "\n", "\n", "\n",
+        "pulse", "battery", "zener", "schottky", "J1", "bf=100", "is=1e-14", "a", "=", "closed", "var", "polar", "core", "#", "\n", "\n", "\n",
         "\xc3\xa8", "4.7kohm and much more text", "\r\n", "\t" };
     rect_t area = { 0, 24, 383, 190 };
     int line, count = 0;
@@ -72,10 +72,25 @@ int main(int argc, char **argv)
             n += sprintf(text + n, "%s ", words[rand() % (sizeof words / sizeof *words)]);
         /* Mostly right lines */
         if(i & 1) for(n = 0, line = rand() % (i % 100 == 1 ? 90 : 12); line; line--)
-            n += sprintf(text + n, "%s %d,%d %s %s\n", words[rand() % 16], rand() % 24,
-                rand() % 10, words[22 + rand() % 5], words[22 + rand() % 16]);
+            n += sprintf(text + n, "%s %d,%d %s %s\n", words[rand() % 17], rand() % 24,
+                rand() % 10, words[23 + rand() % 5], words[23 + rand() % 21]);
         circuit_read(&c, text, &line);
         circuit_layout(&c);
+        /* Terminals at the same place are connected, and all nets are used */
+        static short net[CIRCUIT_PARTS][CIRCUIT_TERMINALS];
+        static place_t place[CIRCUIT_NETS];
+        int nets = circuit_nets(&c, net, place), used = 0;
+        for(int k = 0; k < c.parts; k++)
+            for(int t = 0; t < circuit_terminals(&c.part[k])
+                    + (c.part[k].kind == PART_NODE); t++) {
+                if(net[k][t] < 0 || net[k][t] > nets) return printf("wrong net\n"), 1;
+                if(net[k][t] > used + 1) return printf("missing net\n"), 1;
+                if(net[k][t] == used + 1) used++;
+                for(int m = 0; m < k; m++)
+                    if(c.part[m].x == c.part[k].x && c.part[m].y == c.part[k].y && !t
+                        && c.part[m].kind < PART_NODE && net[m][0] != net[k][0])
+                        return printf("not connected\n"), 1;
+            }
         /* Written and read again, it's the same */
         static char first[20000], second[20000];
         static circuit_t copy;

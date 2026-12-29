@@ -5,7 +5,6 @@
 
 /* MOVE is the cursor, and PLACE a part that isn't in the circuit yet */
 enum { MOVE, MENU, PLACE, WIRE };
-enum { NOTHING, VALUE, NAME };
 
 typedef struct {
     py_screen_t py;
@@ -14,12 +13,12 @@ typedef struct {
     int x, y;                           /* cursor, on the grid */
     int left, top;                      /* first place that's visible */
     int mode, page;
-    int kind;                           /* selected in the menu */
+    int tile;                           /* selected in the menu */
     part_t part;                        /* that is being placed */
     int moved;                          /* it was this one before, or -1 */
     int dx, dy;                         /* from the cursor to the part */
     int from_x, from_y, horizontal;     /* of a wire */
-    int editing, index, old, is_new;    /* what's typed, and for which part */
+    int editing, index, is_new;         /* typing the value of this part */
     ui_edit_t edit;
 } editor_t;
 
@@ -89,32 +88,67 @@ static void undo(editor_t *s)
         mp_call_function_n_kw(changed, 0, 0, &none);
 }
 
+void editor_store(unsigned int editor, circuit_t const *c)
+{
+    editor_t *s = (editor_t *)ui_find(editor);
+    if(s)
+        store(s, c);
+}
+
 /*** Drawing ***/
 
-static char const names[][10] = { "Resistor", "Inductor", "Capacitor", "Voltage",
-    "Current", "Diode", "BJT", "MOSFET", "Op amp", "Switch", "Transf.", "Ground",
-    "Supply", "Node", "Text" };
+/* The parts in the menu, on pages of 5x3 */
+#define PAGE 15
+static struct { uint8_t kind, option; char name[10]; } const tiles[] = {
+    { PART_R, 0, "Resistor" }, { PART_L, 0, "Inductor" }, { PART_C, 0, "Capacitor" },
+    { PART_V, 0, "Voltage" }, { PART_I, 0, "Current" },
+    { PART_D, 0, "Diode" }, { PART_D, 1, "LED" }, { PART_D, 2, "Zener" },
+    { PART_S, 0, "Switch" }, { PART_GND, 0, "Ground" },
+    { PART_Q, 0, "NPN" }, { PART_Q, 1, "PNP" }, { PART_M, 0, "NMOS" },
+    { PART_M, 1, "PMOS" }, { PART_U, 0, "Op amp" },
+
+    { PART_VCC, 0, "Supply" }, { PART_NODE, 0, "Node" }, { PART_TEXT, 0, "Text" },
+    { PART_V, 1, "AC volt." }, { PART_V, 2, "Pulse" },
+    { PART_V, 3, "Battery" }, { PART_I, 1, "AC curr." }, { PART_C, 1, "Polar C" },
+    { PART_R, 2, "Var. R" }, { PART_L, 1, "Core L" },
+    { PART_J, 0, "N-JFET" }, { PART_J, 1, "P-JFET" }, { PART_D, 3, "Schottky" },
+    { PART_T, 0, "Transf." }, { PART_S, 1, "Closed S" },
+};
+#define TILES ((int)(sizeof tiles / sizeof *tiles))
+
+/* What a part is */
+static char const *part_name(part_t const *p)
+{
+    int i = 0;
+    while(i < TILES && (tiles[i].kind != p->kind || tiles[i].option != p->option)) i++;
+    /* A resistor that's a box isn't in the menu */
+    if(i == TILES)
+        for(i = 0; tiles[i].kind != p->kind; i++) {}
+    return tiles[i].name;
+}
 
 static void menu_draw(editor_t const *s, circuit_t *c)
 {
-    ui_title("PARTS");
-    for(int i = 0; i < PART_KINDS; i++) {
+    int first = s->tile / PAGE * PAGE;
+    ui_title(first ? "PARTS 2/2" : "PARTS 1/2");
+    for(int i = 0; i < PAGE && first + i < TILES; i++) {
         int x = 5 + 75 * (i % 5), y = 26 + 55 * (i / 5);
         rect_t area = { x, y, x + 73, y + 53 };
-        if(i == s->kind)
+        if(first + i == s->tile)
             ui_box(x, y, x + 73, y + 53, RGB(18, 27, 31));
         c->parts = 1;
         c->wires = 0;
         memset(&c->part[0], 0, sizeof c->part[0]);
-        c->part[0].kind = i;
+        c->part[0].kind = tiles[first + i].kind;
+        c->part[0].option = tiles[first + i].option;
         circuit_layout(c);
         rect_t all = c->all;
-        if(i == PART_TEXT)
+        if(tiles[first + i].kind == PART_TEXT)
             ui_text(UI_LARGE, x + 37, y + 15, 1, BLACK, "Abc");
         else
             circuit_draw(c, x + (74 - (all.x2 - all.x1 + 1)) / 2 - all.x1,
                 y + (42 - (all.y2 - all.y1 + 1)) / 2 - all.y1, BLACK, -1, &area);
-        ui_text(UI_SMALL, x + 37, y + 42, 1, BLACK, names[i]);
+        ui_text(UI_SMALL, x + 37, y + 42, 1, BLACK, tiles[first + i].name);
     }
 }
 
@@ -205,8 +239,7 @@ static void editor_draw(ui_screen_t *base)
     part_t const *p = selected >= 0 && selected < c->parts ? &c->part[selected] : NULL;
     if(s->editing && p) {
         int height = ui_edit_height(&s->edit), left, top = UI_BOTTOM - height;
-        char const *label = s->editing == NAME ? "Name" : p->name[0] ? p->name :
-            names[p->kind];
+        char const *label = p->name[0] ? p->name : part_name(p);
         ui_box(0, top - 2, 383, UI_BOTTOM, WHITE);
         ui_field_box(top, height, label, ui_text_width(UI_SMALL, label) / 8, ':',
             &left);
@@ -215,8 +248,8 @@ static void editor_draw(ui_screen_t *base)
     }
     else {
         if(p) {
-            char const *label = p->name[0] ? p->name : names[p->kind];
-            char const *option = p->option ? circuit_option(p) : "";
+            char const *label = p->name[0] ? p->name : part_name(p);
+            char const *option = p->option ? circuit_option(p->kind, p->option) : "";
             char line[32];
             strcpy(line, option);
             if(option[0] && p->value[0]) strcpy(line + strlen(line), " ");
@@ -253,14 +286,14 @@ static void editor_draw(ui_screen_t *base)
         else {
             static char const labels[2][5][8] = {
                 { ">PART", "WIRE", "MOVE", "TURN", "UNDO" },
-                { "TYPE", "FLIP", "NAME", "DELETE", "UNDO" } };
+                { "TYPE", "FLIP", ">EDIT", "DELETE", "UNDO" } };
             for(int i = 0; i < 5; i++) {
                 /* Only what's possible here */
                 int always = i == 4 || (!s->page && i < 2);
                 int remove = s->page && i == 3 && selected >= 0;
                 int type = s->page && !i && p && circuit_options(p->kind) < 2;
-                int name = s->page && i == 2 && p && !p->name[0];
-                if(always || remove || (p && !type && !name))
+                int edit = s->page && i == 2 && p && !p->name[0];
+                if(always || remove || (p && !type && !edit))
                     fkeys[i] = labels[s->page][i];
             }
             fkeys[5] = ">";
@@ -277,29 +310,24 @@ static void editor_draw(ui_screen_t *base)
 
 /*** Keys ***/
 
-/* The type of what's typed */
-static void get_field(editor_t const *s, field_t *f, part_t const *p)
+/* The type of a value */
+static void get_field(field_t *f, part_t const *p)
 {
-    if(s->editing == VALUE && p->kind <= PART_I)
+    if(circuit_unit(p)[0])
         value_type(f, p);
     else
         type_read(f, type_str);
 }
 
-static void start_typing(editor_t *s, circuit_t const *c, int index, int what)
+/* Type the value of a part, from the current one or from nothing */
+static void start_typing(editor_t *s, part_t const *p, int index, int empty)
 {
-    part_t const *p = &c->part[index];
-    char const *text = what == NAME ? p->name : p->value;
+    char const *text = empty ? "" : p->value;
     field_t f = { 0 };
-    if(p->kind == PART_GND || (what == NAME && !p->name[0]))
-        return;
-    s->editing = what;
+    get_field(&f, p);
     s->index = index;
-    s->old = 1;
-    get_field(s, &f, p);
-    if(!type_edit(&s->edit, text, strlen(text), &f))
-        s->editing = NOTHING;
-    if(f.kind == TEXT)
+    s->editing = type_edit(&s->edit, text, strlen(text), &f);
+    if(f.kind == TEXT && p->kind != PART_T)
         s->edit.alpha = 2;
 }
 
@@ -307,18 +335,17 @@ static void finish_typing(editor_t *s, circuit_t *c)
 {
     part_t *p = &c->part[s->index];
     unsigned int id = s->py.base.id;
-    int what = s->editing, i;
     field_t f = { 0 };
     mp_obj_t value;
 
-    get_field(s, &f, p);
-    if(!s->edit.len && what == VALUE)
+    if(!s->edit.len)
         p->value[0] = 0;
     else if(!s->edit.modified && !s->is_new) {
-        s->editing = NOTHING;
+        s->editing = 0;
         return;
     }
     else {
+        get_field(&f, p);
         int right = type_typed(&s->edit, &f, &value);
         if(!ui_exists(id))
             return;
@@ -326,61 +353,42 @@ static void finish_typing(editor_t *s, circuit_t *c)
             s->message = value;
             return;
         }
-        char const *text = mp_obj_str_get_str(what == VALUE ? type_text(&f, value) :
-            value);
-        if(what == VALUE) {
-            while(*text == ' ') text++;
-            set_value(p, text);
-        }
-        else {
-            /* The first letter says which part it is */
-            char message[] = "It must start with ?";
-            char letter = circuit_letter(p->kind);
-            message[sizeof message - 2] = letter;
-            for(i = 0; text[i] && text[i] > ' '; i++) {}
-            if((text[0] != letter && text[0] != letter + 32)
-                || !strcmp(text, "text")) {
-                show(s, message);
-                return;
-            }
-            if(text[i] || i >= CIRCUIT_NAME) {
-                show(s, "Up to 7 letters, without spaces");
-                return;
-            }
-            strcpy(p->name, text);
-        }
+        char const *text = mp_obj_str_get_str(type_text(&f, value));
+        while(*text == ' ') text++;
+        set_value(p, text);
     }
-    if(s->is_new && what == VALUE)
+    if(s->is_new)
         circuit_other_end(p, &s->x, &s->y);
     /* A text without letters would be invisible */
     if(p->kind == PART_TEXT && !p->value[0])
         circuit_remove_part(c, s->index);
-    s->editing = s->is_new = NOTHING;
+    s->editing = s->is_new = 0;
     store(s, c);
 }
 
 static int menu_key(editor_t *s, circuit_t *c, int key)
 {
-    int i = s->kind;
+    int i = s->tile;
     if(key == PORT_KEY_EXIT)
         s->mode = MOVE;
-    else if(key == PORT_KEY_LEFT) i = i ? i - 1 : PART_KINDS - 1;
-    else if(key == PORT_KEY_RIGHT) i = (i + 1) % PART_KINDS;
-    else if(key == PORT_KEY_UP) i = (i + PART_KINDS - 5) % PART_KINDS;
-    else if(key == PORT_KEY_DOWN) i = (i + 5) % PART_KINDS;
+    else if(key == PORT_KEY_LEFT) i = i ? i - 1 : TILES - 1;
+    else if(key == PORT_KEY_RIGHT) i = (i + 1) % TILES;
+    else if(key == PORT_KEY_UP) i = (i + TILES - 5) % TILES;
+    else if(key == PORT_KEY_DOWN) i = (i + 5) % TILES;
     else if(key == PORT_KEY_EXE) {
         s->mode = PLACE;
         s->moved = -1;
         s->dx = s->dy = 0;
         memset(&s->part, 0, sizeof s->part);
-        s->part.kind = i;
+        s->part.kind = tiles[i].kind;
+        s->part.option = tiles[i].option;
         circuit_name(c, &s->part);
-        if(i == PART_TEXT)
+        if(s->part.kind == PART_TEXT)
             strcpy(s->part.value, "Abc");
     }
     else
         return 0;
-    s->kind = i;
+    s->tile = i;
     return 1;
 }
 
@@ -411,17 +419,18 @@ static int place_key(editor_t *s, circuit_t *c, int key)
             s->part.value[0] = 0;
         add_part(s, c);
         s->mode = MOVE;
-        if(is_new && s->part.kind != PART_GND) {
-            /* Its value is next. This doesn't use the stored text yet. */
-            unsigned int id = s->py.base.id;
-            store(s, c);
-            if(!ui_exists(id))
-                return 1;
+        part_t const *p = &c->part[c->parts - 1];
+        unsigned int id = s->py.base.id;
+        store(s, c);
+        if(!is_new || !ui_exists(id))
+            return 1;
+        /* Its value is next, if it needs one to work */
+        if(circuit_unit(p)[0] || p->kind == PART_T || p->kind > PART_GND) {
             s->is_new = 1;
-            start_typing(s, c, c->parts - 1, VALUE);
+            start_typing(s, p, c->parts - 1, 0);
         }
         else
-            store(s, c);
+            circuit_other_end(p, &s->x, &s->y);
     }
     else
         return 0;
@@ -489,11 +498,8 @@ static int cursor_key(editor_t *s, circuit_t *c, int key)
         s->from_y = s->y;
         return 1;
     }
-    if(key == PORT_KEY_EXE) {
-        if(p)
-            start_typing(s, c, i, VALUE);
-        else
-            s->mode = MENU;
+    if(key == PORT_KEY_EXE && !p) {
+        s->mode = MENU;
         return 1;
     }
     if(i >= 0 && (key == PORT_KEY_DEL || (f == 3 && s->page))) {
@@ -512,9 +518,19 @@ static int cursor_key(editor_t *s, circuit_t *c, int key)
         s->dy = p->y - s->y;
         return 1;
     }
-    if(f == 2) {
-        start_typing(s, c, i, NAME);
+    if(f == 2 || key == PORT_KEY_EXE) {
+        if(p->name[0])
+            part_open(s->py.base.id, get_text(s), i);
+        else if(p->kind != PART_GND)
+            start_typing(s, p, i, 0);
         return 1;
+    }
+    if(f < 0) {
+        /* A number replaces the value */
+        if(key == PORT_KEY_EXIT || !circuit_unit(p)[0])
+            return 0;
+        start_typing(s, p, i, 1);
+        return s->editing = ui_edit_key(&s->edit, key);
     }
     if(f == 3 && !s->page) turn(p);
     else if(f == 0) next_option(p);
@@ -543,14 +559,14 @@ static int editor_key(ui_screen_t *base, int key)
     if(s->editing) {
         /* The app may have changed the circuit */
         if(s->index >= c->parts)
-            s->editing = s->is_new = NOTHING;
+            s->editing = s->is_new = 0;
         else if(key == PORT_KEY_EXE)
             finish_typing(s, c);
         else {
             int empty = s->is_new && c->part[s->index].kind == PART_TEXT;
             if(s->is_new)
                 circuit_other_end(&c->part[s->index], &s->x, &s->y);
-            s->editing = s->is_new = NOTHING;
+            s->editing = s->is_new = 0;
             if(empty) {
                 circuit_remove_part(c, s->index);
                 store(s, c);
