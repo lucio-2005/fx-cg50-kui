@@ -78,7 +78,7 @@ fx-cg50-kui/
   port/        port_mpy.c for the calculator, port_pc.c for a computer
   examples/    one per stage
   tests/       for the calculator; tests/pc runs everything on a computer
-  docs/        manual
+  docs/        manual, functions, pictures
 ```
 
 Commits follow the same rules as the other repositories.
@@ -189,13 +189,13 @@ values, including very large and very small ones.
 
 ### Typing formulas
 
-Written and tested on a computer, not yet on the calculator.
+Works on the calculator.
 
-- [ ] Fractions, powers, roots and x10 look like in CASIO's applications while
+- [x] Fractions, powers, roots and x10 look like in CASIO's applications while
       they're typed, with the same space everywhere
-- [ ] Fields grow when a formula needs more space, and scroll if it's too large
-- [ ] The prefix is next to the unit, and F5 and F6 change it
-- [ ] Roots with any index, and a list of physical constants
+- [x] Fields grow when a formula needs more space, and scroll if it's too large
+- [x] The prefix is next to the unit, and F5 and F6 change it
+- [x] Roots with any index, and a list of physical constants
 
 ## Stage 4: matrix
 
