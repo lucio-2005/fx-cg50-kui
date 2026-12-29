@@ -1,7 +1,7 @@
 # A circuit whose values can be changed, and an editor to draw one. The simulation
 # needs spice.mpy next to kui.mpy, from https://github.com/lucio-2005/fx-cg50-spice
 import kui
-from tbox.shared import drawing
+from tbox.shared import drawing, spice
 
 # One line for each part: name, position on the grid, direction and value. The
 # values of the parts in the dictionary are written by kui.
@@ -37,13 +37,10 @@ def frequency(p):
     ("Phase", p["vp(out)"], "deg")), "f", "Hz", "x")
 
 def simulate():
-  # This is here and not at the top, as the drawing doesn't need it
-  try: import spice
-  except ImportError:
-    kui.message("This needs spice.mpy, next to kui.mpy")
-    return
+  simulator = spice()
+  if not simulator: return
   # EXIT cancels it, and mistakes in the circuit appear in a message
-  results = spice.run(NETLIST % (values["R1"], values["L1"], values["C1"]), kui.progress)
+  results = simulator.run(NETLIST % (values["R1"], values["L1"], values["C1"]), kui.progress)
   # SPICE chooses the order of the analyses, so look for them by their x axis
   plots = {p.sweep: p for p in results}
   kui.pick("RESULTS", ("Step response", "Frequency response"), lambda i:
@@ -56,10 +53,8 @@ def rlc():
 def draw():
   # The editor changes the text in drawing["circuit"], which is written like the
   # one above. toolbox.py saves it at the end.
-  kui.circuit_editor("DRAWING", drawing, fkey=(">VIEW", view))
-
-def view():
-  kui.schematic("DRAWING", drawing["circuit"])
+  from tbox.simulate import open
+  kui.circuit_editor("DRAWING", drawing, fkey=(">RUN", open))
 
 def open():
   kui.pick("CIRCUITS", ("RLC circuit", "Draw a circuit"), lambda i: (rlc, draw)[i]())

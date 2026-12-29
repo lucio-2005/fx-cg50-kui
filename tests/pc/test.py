@@ -425,7 +425,15 @@ assert kui._errors() == errors
 class Plot(dict):
   xlog = False
 class spice:
+  drawing = 0
   def run(text, progress):
+    if spice.drawing:
+      # The circuit of the editor
+      p = Plot({"v(a,b)": 1})
+      p.sweep = {".tran": "time", ".ac": "frequency", ".dc": "sweep", ".op": ""}[text.split("\n")[-2].split(" ")[0]]
+      for s in spice.signals: p[s] = p[s[0] + "db" + s[1:]] = p[s[0] + "p" + s[1:]] = [1, 2, 3] if p.sweep else 5.0
+      p[p.sweep] = [1, 2, 3]
+      return [p]
     assert "l1 a out 0.01\n" in text and "c1 out 0 1e-06\n" in text
     for i in range(3): progress(i, "Transient")
     if spice.fails: raise RuntimeError("no convergence")
@@ -440,6 +448,14 @@ sys.modules["spice"] = spice
 graphs = " EXE LEFT EXIT DOWN EXE ADD EXIT EXIT"
 for spice.fails, keys, shown_errors in ((0, "NO NO NO" + graphs, 0), (0, "EXIT", 0), (1, "NO NO NO EXE", 1)):
   toolbox.run("5 EXE F1 " + keys + " EXIT EXIT EXIT", shown_errors)
+spice.drawing = 1
+import tbox.shared
+spice.signals = [s[1] for s in kui.netlist(tbox.shared.drawing["circuit"])[1]]
+for keys in ("UP EXE EXE EXIT F1 EXIT DOWN DOWN DOWN DOWN DOWN EXE EXIT DOWN DOWN EXE EXIT EXIT", "F2 DOWN DOWN 5 EXE EXE EXE EXIT F1 EXIT UP EXE EXIT EXIT",
+    "F3 UP EXE EXE EXIT F1 EXIT EXIT", "F4 DOWN EXE F1 EXIT EXIT", "DOWN 2 EXE UP EXE F1 EXIT EXIT"):
+  toolbox.run("5 DOWN EXE F5 " + keys + " EXIT EXIT EXIT EXIT")
+spice.drawing = 0
+toolbox.clean()
 del sys.modules["spice"]
 print("lists and windows ok")
 
@@ -1007,9 +1023,10 @@ toolbox.clean()
 toolbox.run("B EXE LOG EXE 9 9 EXE F2 DOWN 7 5 EXE F2 EXIT 9 F1 1 EXE EXIT EXIT")
 saved = {"settings": {"name": "B", "digits": 8, "complex": "Angle", "z0": 75.0, "grid": False}, "notes": ["U"]}
 saved["drawing"] = toolbox.module("shared").drawing
+saved["simulation"] = toolbox.module("shared").simulation
 assert kui.load(EXAMPLES + "toolbox.set") == saved, kui.load(EXAMPLES + "toolbox.set")
 toolbox.run("9 EXE EXIT F2 2 EXE F3 F1 EXIT B UP EXE F1 EXIT EXIT")
-assert toolbox.module("shared").state() == {"settings": toolbox.module("shared").DEFAULTS, "notes": [], "drawing": saved["drawing"]}
+assert toolbox.module("shared").state() == {"settings": toolbox.module("shared").DEFAULTS, "notes": [], "drawing": saved["drawing"], "simulation": saved["simulation"]}
 # AC/ON also keeps them, and damaged files are ignored
 raises(lambda: toolbox.run("9 F1 5 EXE", 0, [None]), KeyboardInterrupt)
 while kui._blocks(): kui.back()
@@ -1188,24 +1205,36 @@ def drawn(keys, text=None, **kw):
   while kui._blocks(): kui.back()
   return v["circuit"].strip().split("\n")
 R = "R1 2,2 right"
+TEXT = "F1 DOWN DOWN DOWN RIGHT RIGHT EXE EXE "
 for keys, lines in (("", [""]), ("EXE EXE EXE EXE", [R]), ("EXE EXIT EXIT", None), ("F1 EXE F1 F1 EXE 4 DOT 7 F6 EXE", ["R1 2,2 left 4.7k"]),
     ("EXE EXE EXE EXE F1 EXE EXE EXE", [R, "R2 4,2 right"]),                    # the next one starts at the end
     ("EXE EXE EXE EXE F1 EXE EXE EXE F6 F4", [R]), ("EXE EXE EXE EXE F6 F5", [""]), ("EXE EXE EXE 1 EXE F6 F5", [R]), ("EXE EXE EXE EXE DEL F6 F5", [R]),
     ("EXE EXE EXE EXIT", [R]), ("EXE EXIT", [""]), ("EXE RIGHT EXE EXE 1 0 F5 F5 F5 EXE", ["L1 2,2 right 10nH"]),
     ("EXE EXE EXE EXE F6 F1 F1 F2 F1 F2", [R]), ("EXE EXE EXE EXE F6 F1 F2", [R + " box flip"]), ("EXE EXE EXE EXE F4", ["R1 2,2 down"]),
-    ("EXE EXE EXE EXE F6 F3 7 EXE", ["R1M 2,2 right"]), ("EXE EXE EXE EXE F6 F3 DEL DEL LOG EXE EXIT EXIT", [R]),
+    ("EXE EXE EXE EXE F6 F3 UP EXE 7 EXE EXIT", ["R17 2,2 right"]), ("EXE EXE EXE EXE F6 F3 UP EXE DEL DEL LOG EXE EXIT EXIT", [R]),
     ("EXE EXE EXE EXE F3 DOWN DOWN RIGHT EXE", ["R1 3,4 right"]), ("EXE EXE EXE EXE F3 DOWN EXIT", [R]),
     ("F2 RIGHT RIGHT DOWN EXE EXE", ["wire 2,2 4,2 4,3"]), ("F2 DOWN RIGHT RIGHT EXE EXIT", ["wire 2,2 2,3 4,3"]), ("F2 EXE", [""]), ("F2 RIGHT F2", [""]),
     ("F2 RIGHT EXE DOWN EXE EXE", ["wire 2,2 3,2", "wire 3,2 3,3"]), ("F2 RIGHT RIGHT DOWN EXE EXE DEL", ["wire 2,2 4,2"]),
     ("F2 RIGHT RIGHT DOWN EXE EXE UP LEFT DEL", ["wire 4,2 4,3"]),
-    ("F1 LEFT EXE EXE EXE", [""]), ("F1 LEFT EXE EXE EXIT", [""]), ("F1 LEFT EXE EXE LOG EXE", ["text 2,2 B"]), ("F1 LEFT LEFT EXE EXE LOG EXE", ["node 2,2 B"]),
-    ("F1 DOWN DOWN RIGHT EXE EXE", ["gnd 2,2"])):
+    (TEXT + "EXE", [""]), (TEXT + "EXIT", [""]), (TEXT + "LOG EXE", ["text 2,2 B"]), ("F1 DOWN DOWN DOWN RIGHT EXE EXE LOG EXE", ["node 2,2 B"]),
+    ("F1 LEFT EXE EXE", ["S1 2,2 right closed"]), ("F1 LEFT LEFT EXE EXE 2 EXE", ["T1 2,2 right 2"]), ("F1 DOWN DOWN DOWN EXE EXE 5 EXE", ["vcc 2,2 5V"]),
+    ("F1 DOWN DOWN LEFT EXE EXE", ["gnd 2,2"]), ("F1 DOWN DOWN RIGHT EXE EXE", ["Q1 2,2 right pnp"]), ("F1 DOWN DOWN RIGHT RIGHT EXE EXE", ["M1 2,2 right"]),
+    ("F1 UP RIGHT EXE EXE", ["J1 2,2 right pjf"]), ("F1 DOWN EXE EXE F1 RIGHT RIGHT EXE EXE 5 EXE", ["D1 2,2 right", "D2 4,2 right zener 5V"]),
+    ("EXE EXE EXE 1 EXE 5 F6 EXE", ["R1 2,2 right 5k"]), ("EXE EXE EXE 1 EXE 5 EXIT", [R + " 1"]),
+    # Parameters
+    ("F1 DOWN DOWN EXE EXE EXE DOWN DOWN 2 5 0 EXE EXIT", ["Q1 2,2 right bf=250"]), ("F1 DOWN DOWN EXE EXE EXE DOWN DOWN 2 5 0 EXE UP 1 0 0 EXE EXIT", ["Q1 2,2 right"]),
+    ("F1 DOWN DOWN EXE EXE EXE DOWN DOWN 2 EXE UP UP F2 UP EXE 5 EXE EXIT", ["Q1 2,2 right pnp 5 bf=2"]), ("F1 DOWN DOWN EXE EXE EXE EXE 5 EXE EXIT F6 F5", ["Q1 2,2 right"]),
+    ("F1 RIGHT RIGHT RIGHT EXE EXE 5 EXE EXE DOWN F2 DOWN DOWN 1 F6 EXE EXIT", ["V1 2,2 right ac 5V freq=1000"]),
+    # Parameters of another type are left out, unless it's chosen again
+    ("F1 RIGHT RIGHT RIGHT EXE EXE 5 EXE EXE DOWN F2 DOWN DOWN 1 F6 EXE UP UP UP F1 EXIT", ["V1 2,2 right 5V"]),
+    ("F1 RIGHT RIGHT RIGHT EXE EXE 5 EXE EXE DOWN F2 DOWN DOWN 1 F6 EXE UP UP UP F1 F2 EXIT", ["V1 2,2 right ac 5V freq=1000"]),
+    ("F1 RIGHT RIGHT RIGHT EXE EXE 5 EXE EXE 7 EXE EXIT F6 F5", ["V1 2,2 right 5V"])):
   if lines: assert drawn(keys) == lines, (keys, drawn(keys))
 # The RLC circuit, only with keys
 assert drawn("F1 RIGHT RIGHT RIGHT EXE F1 F3 F3 EXE 5 EXE UP UP F2 RIGHT EXE EXE "
   "EXE LEFT LEFT LEFT EXE EXE 1 0 0 EXE F2 RIGHT EXE EXE F1 RIGHT EXE EXE 1 0 F5 EXE F2 RIGHT RIGHT EXE EXE "
   "EXE RIGHT EXE F1 EXE 1 F5 F5 EXE F2 LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT EXE "
-  "RIGHT RIGHT RIGHT F1 DOWN DOWN LEFT EXE EXE") == ["V1 2,2 down pulse 5V", "R1 3,2 right 100", "L1 6,2 right 10mH", "C1 10,2 down 1uF", "gnd 5,4",
+  "RIGHT RIGHT RIGHT F1 DOWN RIGHT RIGHT EXE EXE") == ["V1 2,2 down pulse 5V", "R1 3,2 right 100", "L1 6,2 right 10mH", "C1 10,2 down 1uF", "gnd 5,4",
   "wire 2,2 3,2", "wire 5,2 6,2", "wire 8,2 10,2", "wire 10,4 2,4"]
 assert drawn("", scenes.RLC) == scenes.RLC.split("\n") and drawn("DOWN", "# x\n\nr1 1,1\n") == ["# x", "", "r1 1,1"]
 assert drawn("F4", "# x\n\nr1 1,1\n") == ["r1 1,1 down"]
@@ -1223,7 +1252,7 @@ assert kui._blocks() == 0
 errors = kui._errors()
 for i in range(250):
   gc.threshold(2000 if i % 4 == 0 else 50000)
-  v = {"circuit": random.choice(("", scenes.RLC, scenes.AMPLIFIER))}
+  v = {"circuit": random.choice(("", scenes.RLC, scenes.AMPLIFIER, scenes.PARTS))}
   kui_pc.keys = [random.choice(ALL + [KEY_EXE] * 5 + [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F6, KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_UP] * 3) for _ in range(250)] + [None]
   kui.circuit_editor("E", v)
   try: kui.run()
@@ -1232,7 +1261,56 @@ for i in range(250):
   kui.circuit(0, 0, v["circuit"])
 gc.threshold(20000)
 assert kui._errors() == errors
+# Values and names that aren't possible give a message
+for keys in ("EXE UP EXE DEL EXE", "EXE UP EXE 7 7 7 7 7 7 EXE", "EXE UP EXE DEL DEL 7 EXE"):
+  assert drawn(keys, "R1 1,1 right\nR 5,1")[0] == "R1 1,1 right", keys
+assert drawn("EXE UP EXE DEL 2 EXIT EXIT", "Q1 1,1 right vaf=50 xtb=1.5")[0] == "Q1 1,1 right vaf=50 xtb=1.5"
+assert drawn("EXE DOWN F2 EXIT", "Q1 1,1 right BC547 vaf=50 xtb=1.5")[0] == "Q1 1,1 right pnp BC547 vaf=50 xtb=1.5"
 print("editor ok")
+
+# Circuits for SPICE
+def lines(text, analyses=""): return kui.netlist(text, analyses)[0].split("\n")
+netlist, signals = kui.netlist(scenes.AMPLIFIER, ".op\n.tran 1m 2m")
+assert netlist == """* kui
+v1 1 0 dc 0 ac 1 sin( 0 1 50 )
+v_c1 1 i_c1 0
+c1 i_c1 2 1e-05
+v_supply1 12v 0 12
+r1 12v 2 47000
+r2 2 0 10000
+r3 12v out 3900
+v_q1 out i_q1 0
+q1 i_q1 2 3 m_q1
+r4 3 0 1000
+.model m_q1 npn( bf=100 is=1e-14)
+.op
+.tran 1m 2m
+.end""", netlist
+assert signals[0] == ("out", "v(out)", "V", 1, (9, 3)) and [s[0] for s in signals] == ["out", "V1 C1", "C1 R1", "12V", "Q1 R4", "V1", "C1", "R1", "R2", "R3", "Q1", "R4"]
+G = "\ngnd 0,0"
+for text, parts in (("M1 0,0 right" + G, ["v_m1 1 i_m1 0", "m1 i_m1 0 2 2 m_m1 w=0.0001 l=1e-06", "r_1 1 0 1e+12", ".model m_m1 nmos(level=1 kp=0.0002 vto=1)"]),
+    ("M1 0,0 right pmos lambda=.1" + G, ["v_m1 2 i_m1 0", "m1 i_m1 0 1 1 m_m1 w=0.0001 l=1e-06", ".model m_m1 pmos(level=1 kp=0.0002 lambda=0.1 vto=-1)"]),
+    ("J1 0,0 right" + G, ["j1 i_j1 0 2 m_j1", ".model m_j1 njf( beta=0.001 vto=-2)"]), ("D1 0,0 right zener 5.1V tt=2n" + G, [".model m_d1 d( bv=5.1 is=1e-14 n=1 tt=2e-09)"]),
+    ("D1 0,0 right led vf=3" + G, ["v_d1 0 i_d1 0", "d1 i_d1 1 m_d1"]), ("S1 0,0 right" + G, ["r_s1 0 1 1e+15"]), ("S1 0,0 right closed" + G, ["r_s1 0 1 0.001"]),
+    ("S1 0,0 right t=1m" + G, ["s1 0 1 x_s1 0 m_s1", "v_s1 x_s1 0 pulse( 0 1 0.001 1e-06 1e-06 )"]), ("T1 0,0 right 10:1" + G, ["l1_t1 0 1 1", "l2_t1 2 3 0.01", "k_t1 l1_t1 l2_t1 0.999"]),
+    ("V1 0,0 right 1V\nL1 0,0 right 1mH" + G, ["r_l1 0 i_l1 0.001", "l1 i_l1 1 0.001"]), ("L1 0,0 right 1mH ic=2" + G, ["l1 0 1 0.001 ic=2", ".tran 1m 1 uic"]),
+    ("I1 0,0 right ac 1mA" + G, ["i1 0 1 dc 0 ac 1 sin( 0 0.001 50 )"]), ("V1 0,0 right pulse 5V low=1" + G, ["v1 0 1 dc 1 ac 1 pulse( 1 5 0 1e-06 1e-06 0.001 0.002 )"]),
+    ("U1 0,0 right" + G, ["b_u1 0 x_u1 i=0.1*(v(1)-v(0))-10*uramp(v(x_u1)-(12))+10*uramp((-12)-v(x_u1))", "e_u1 2 0 x_u1 0 1"]),
+    # Wires that cross aren't connected, and labels are
+    ("R1 0,0 right 1\nwire 2,0 5,0\nwire 3,-2 3,2\nR2 5,0 right 1\nR3 3,2 right 1" + G, ["r2 1 2 1", "r3 3 4 1"]),
+    ("R1 0,0 right 1\nnode 2,0 a\nnode 5,5 a\nR2 5,5 right 1\nvcc 7,5 5V\nvcc 9,9 5V\nR3 9,9 right 1" + G, ["r2 a 5v 1", "r3 5v 1 1", "v_supply1 5v 0 5"]),
+    ("R1 0,0 right 1\nwire 2,0 4,0 4,3\nR2 4,3 right 1\nR3 3,0 up 1" + G, ["r2 1 2 1", "r3 1 3 1"])):
+  got = lines(text, ".tran 1m 1")
+  for p in parts: assert p in got, (p, got)
+assert "r_3 3 0 1e+12" in lines("T1 0,0 right 1\nV1 0,0 down 1V" + G)
+for text, message in (("R1 0,0 right 1", "The circuit needs a ground"), ("R1 0,0 right" + G, "R1 has no value"), ("C1 0,0 right 0" + G, "C1 must be more than 0"), ("R1 0,0 right 1x" + G, "R1: Unknown: x"),
+    ("R1 0,0 right 1\nr1 0,0 right 1" + G, "There are two parts r1"), ("R1 0,0 right 1 a=2" + G, "R1 has no parameter a"), ("vcc 1,1" + G, "The supply has no value"), ("T1 0,0 right 1:0" + G, "T1 has an impossible value"),
+    ("T1 0,0 right" + G, "T1 needs a ratio such as 10:1"), ("Q1 0,0 right a=1 b" + G, "Mistake at b"), ("R? 0,0 right 1" + G, "Only letters and digits in R?"), ("U1 0,0 right max=-20" + G, "U1 has impossible limits"),
+    ("X1 1,1", "line 1: unknown part"), ("Q1 0,0 right " + "a=1 " * 30, "line 1: too many parameters")):
+  try: kui.netlist(text)
+  except ValueError as e: assert str(e) == message, (text, str(e))
+  else: assert 0, text
+print("netlist ok")
 
 # Matrices in forms
 v = {"a": [[1.0, 2.0], [3.0, 4.0]], "e": []}
