@@ -1,6 +1,38 @@
 /* Numbers for engineering: evaluate(), and the types number() and phasor() for
    form() and ask() */
 #include "module.h"
+#include "core/formula.h"
+
+/* CODATA 2022, from https://physics.nist.gov/cuu/Constants */
+static ui_constant_t const constants[] = {
+    { "c", "", "299792458", "m/s", "Speed of light" },
+    { "\x81", "0", "8.8541878188e-12", "F/m", "Vacuum permittivity" },
+    { "\x80", "0", "1.25663706127e-6", "H/m", "Vacuum permeability" },
+    { "Z", "0", "376.730313412", "ohm", "Impedance of vacuum" },
+    { "q", "", "1.602176634e-19", "C", "Elementary charge" },
+    { "k", "B", "1.380649e-23", "J/K", "Boltzmann constant" },
+    { "h", "", "6.62607015e-34", "J s", "Planck constant" },
+    { "\x83", "", "1.054571817e-34", "J s", "Reduced Planck constant" },
+    { "N", "A", "6.02214076e23", "1/mol", "Avogadro constant" },
+    { "R", "", "8.314462618", "J/(mol K)", "Gas constant" },
+    { "F", "", "96485.33212", "C/mol", "Faraday constant" },
+    { "\x82", "", "5.670374419e-8", "W/(m^2 K^4)", "Stefan-Boltzmann" },
+    { "b", "", "2.897771955e-3", "m K", "Wien constant" },
+    { "g", "", "9.80665", "m/s^2", "Gravity of Earth" },
+    { "G", "", "6.6743e-11", "m^3/(kg s^2)", "Gravitational constant" },
+    { "m", "e", "9.1093837139e-31", "kg", "Electron mass" },
+    { "m", "p", "1.67262192595e-27", "kg", "Proton mass" },
+    { "m", "n", "1.67492750056e-27", "kg", "Neutron mass" },
+    { "u", "", "1.66053906892e-27", "kg", "Atomic mass unit" },
+    { "a", "0", "5.29177210544e-11", "m", "Bohr radius" },
+    { "\x80", "B", "9.2740100657e-24", "J/T", "Bohr magneton" },
+    { "\x84", "", "7.2973525643e-3", "", "Fine structure constant" },
+    { "R", "\x86", "10973731.568157", "1/m", "Rydberg constant" },
+    { "\x85", "0", "2.067833848e-15", "Wb", "Magnetic flux quantum" },
+    { "K", "J", "4.835978484e14", "Hz/V", "Josephson constant" },
+    { "R", "K", "25812.80745", "ohm", "Von Klitzing constant" },
+    { "atm", "", "101325", "Pa", "Standard atmosphere" },
+};
 
 /* The module's own variables. The Python code is only compiled when it's needed,
    as that takes a while. */
@@ -31,6 +63,18 @@ static void start_code(void)
         " if f=='tan':return cmath.sin(x)/cmath.cos(x)\n"
         " if not hasattr(cmath,f):raise ValueError(t)\n"
         " return getattr(cmath,f)(x)\n"
+        /* Root with any index. Odd ones of negative numbers are real. */
+        "def root(n,x):\n"
+        " if isinstance(n,complex) or isinstance(x,complex):return x**(1/n)\n"
+        " s=1\n"
+        " if x<0:\n"
+        "  if n%2!=1:return complex(x)**(1/n)\n"
+        "  s=-1\n"
+        "  x=-x\n"
+        " y=x**(1/n)\n"
+        /* 1/3 is rounded, but the root of 64 is 4 */
+        " if abs(n)<99 and y<1e9 and float(round(y))**n==x:y=float(round(y))\n"
+        " return s*y\n"
         "def evaluate(s,unit=''):\n"
         " v=[]\n"
         " o=[]\n"
@@ -47,6 +91,7 @@ static void start_code(void)
         "   elif f=='*':b=a*b\n"
         "   elif f=='/':b=a/b\n"
         "   elif f=='^':b=a**b\n"
+        "   elif f=='root':b=root(a,b)\n"
         "   else:\n"
         "    if isinstance(b,complex):raise ValueError('The angle must be real')\n"
         "    b=a*cmath.rect(1,b*math.pi/180)\n"
@@ -84,7 +129,7 @@ static void start_code(void)
         "     exp=s[k+1:digits(m)]\n"
         "     k=digits(m)\n"
         "   l=letters(k)\n"
-        "   if l and l.lower() not in CONST and l.lower() not in NAMES:\n"
+        "   if l and l.lower() not in CONST and l.lower() not in NAMES and l!='root':\n"
         "    r=l[1:]\n"
         "    if l==unit or l in UNITS:k+=len(l)\n"
         "    elif l[0] in PREFIX and (r==unit or r in UNITS or r in('i','j')):\n"
@@ -106,6 +151,11 @@ static void start_code(void)
         "  elif c.isalpha():\n"
         "   number=False\n"
         "   l=letters(i)\n"
+        "   if l=='root' and not want:\n"
+        "    operator(7,l)\n"
+        "    want=True\n"
+        "    i+=4\n"
+        "    continue\n"
         "   if not want:operator(4,'*')\n"
         "   i+=len(l)\n"
         "   if not want and (l==unit or l in UNITS):v.append(1)\n"
@@ -215,6 +265,7 @@ void eng_init(void)
     mp_obj_t none = mp_const_none;
     module = mp_call_function_n_kw(mp_load_global(MP_QSTR_globals), 0, 0, &none);
     exec = mp_load_global(MP_QSTR_exec);
+    ui_formula_constants(constants, sizeof constants / sizeof *constants);
     mp_store_global(MP_QSTR_evaluate, MP_OBJ_FROM_PTR(&evaluate_obj));
     mp_store_global(MP_QSTR_number, MP_OBJ_FROM_PTR(&number_obj));
     mp_store_global(MP_QSTR_phasor, MP_OBJ_FROM_PTR(&phasor_obj));

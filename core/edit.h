@@ -15,7 +15,8 @@ typedef struct
     uint8_t kind;
     uint8_t shift, alpha;               /* 0: off, 1: for one key, 2: locked */
     uint8_t lower;                      /* small letters */
-    uint8_t symbols, symbol;            /* table is open; selected symbol */
+    uint8_t symbols;                    /* a list is open */
+    uint8_t symbol, constant;           /* selected ones */
     uint8_t modified;                   /* since ui_edit_start() */
     /* For UI_EDIT_NUMBER: unit, if it can have a prefix, and which one */
     char unit[9];

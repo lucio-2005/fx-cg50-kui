@@ -25,13 +25,22 @@ static void formula(int level)
     for(int i = 0; i < parts; i++)
     {
         if(i) add("+-*/<"[rand() % 5]);
-        int kind = rand() % (level ? 10 : 3);
+        int kind = rand() % (level ? 11 : 3);
         if(kind == 0) add(F_PI + rand() % 9);
+        if(kind == 1 && rand() % 2) add(F_CONSTANT + rand() % 3);
         if(kind <= 4) add("0123456789jkpg"[rand() % 14]);
         if(kind == 5 || kind == 6)
         {
             add(F_FRAC);
             if(rand() % 8) formula(level - 1);
+            add(F_NEXT);
+            formula(level - 1);
+            add(F_END);
+        }
+        if(kind == 10)
+        {
+            add(F_NROOT);
+            formula(rand() % 4 ? 0 : level - 1);
             add(F_NEXT);
             formula(level - 1);
             add(F_END);
@@ -50,7 +59,11 @@ static void formula(int level)
 
 int main(void)
 {
+    static ui_constant_t const constants[] = {
+        { "k", "B", "1", "", "" }, { "\x80", "0", "1", "", "" },
+        { "R", "\x86", "1", "", "" } };
     int checked = 0;
+    ui_formula_constants(constants, 3);
     for(int i = 0; i < 40000; i++)
     {
         len = 0;

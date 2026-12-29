@@ -748,6 +748,11 @@ for s in ("", " ", "+", "1+", "*2", "(1", "1)", "()", "sin", "sin 3", "foo", "5q
 assert E("(" * 120 + "1" + ")" * 120) == 1 and E("-" * 250 + "1") == 1 and E("2^" * 3 + "1") == 16
 assert E("5Nm", "Nm") == 5 and E("5kNm", "Nm") == 5000
 
+for s, v in (("3root(8)", 2), ("3root(-8)", -2), ("(4)root(81)", 3), ("2root(-4)", 2j), ("2*3root(27)^2", 18)):
+  assert abs(E(s) - v) < 1e-12, (s, E(s))
+assert E("3root(64)") == 4 and E("10root(1024)") == 2 and abs(E("3root(1j)") - (.75 ** .5 + .5j)) < 1e-12
+for s in ("0root(2)", "root(2)", "3root", "3root()"): raises(lambda: E(s), Exception)
+
 # Random calculations, compared with Python
 def expression(depth):
   k = random.randrange(8) if depth else 0
@@ -820,6 +825,14 @@ for keys, s in (
     ("SHIFT LN 1", "e"), ("2 SHIFT LN 1", "2exp(1)"), ("SHIFT EXP SHIFT LN 1", "pi*e"), ("2 SHIFT EXP", "2pi"),
     ("SHIFT EXP COS 0 RIGHTP", "pi"), ("LOG 1 0 0 RIGHTP", "2"),
     ("SHIFT SIN 1 RIGHTP MUL 2", "pi"), ("SHIFT EXP SHIFT SQUARE 4", "2pi"), ("1 FRAC 2 RIGHT 3", "1.5"),
+    # Roots with an index
+    ("SHIFT POWER 3 RIGHT 8", "2"), ("SHIFT LEFTP 6 4", "4"), ("SHIFT LEFTP NEG 2 7", "-3"), ("SHIFT POWER 3 DOWN 8 UP DEL 5 DOWN DEL 3 2", "2"),
+    ("2 SHIFT LEFTP 8 RIGHT SQUARE", "8"), ("SHIFT POWER 1 FRAC 2 RIGHT RIGHT 3", "9"), ("SHIFT POWER 2 RIGHT 2", "sqrt(2)"),
+    ("SHIFT LEFTP 8 RIGHT FRAC 4", ".5"), ("SHIFT LEFTP SHIFT LEFTP 5 1 2", "2"), ("SHIFT POWER DEL 3", "3"),
+    # Constants, with F1 or OPTN
+    ("OPTN EXE", "299792458"), ("2 F1 EXE", "2*299792458"), ("OPTN EXE SQUARE", "299792458^2"), ("OPTN EXIT 3", "3"),
+    ("OPTN UP EXE", "101325"), ("OPTN RIGHT EXE", "1.380649e-23"), ("OPTN RIGHT LEFT DOWN EXE FRAC 2", "4.4270939094e-12"),
+    ("OPTN EXE DEL 3", "3"), ("3 OPTN EXE FRAC 3", "299792458"), ("4 OPTN F1 F6", "4k"), ("SHIFT EXP OPTN EXE", "pi*299792458"),
     # DEL: into structures, and what's in the other part of a fraction stays
     ("5 FRAC DEL 7", "57"), ("FRAC DOWN 7 UP DEL", "7"), ("FRAC DEL 3", "3"), ("5 FRAC 2 RIGHT DEL DEL 4", "1.25"),
     ("5 FRAC 2 LEFT DEL DEL 6 RIGHT RIGHT", "3"), ("3 SQUARE DEL DEL 3", "27"), ("3 SQUARE DEL DEL DEL 3", "33"),
@@ -837,7 +850,7 @@ assert type_in(kui.phasor("V"), 3 + 4j, "EXE F5 EXE") == .003 + .004j
 assert type_in(kui.phasor("V"), 0, "1 0 SHIFT XOT 0 F6 EXE") == 10000
 assert type_in(kui.number("dB"), 3, "EXE F5 F6 1 EXE") == 31
 # Nothing is stored while something is missing
-for keys in ("1 LEFTP", "3 SHIFT 0", "FRAC", "3 FRAC", "FRAC DOWN 3", "SHIFT SQUARE", "3 POWER", "5 EXP", "POWER 3", "LEFTP RIGHTP"):
+for keys in ("1 LEFTP", "3 SHIFT 0", "FRAC", "3 FRAC", "FRAC DOWN 3", "SHIFT SQUARE", "SHIFT POWER", "SHIFT POWER 3", "SHIFT LEFTP", "3 POWER", "5 EXP", "POWER 3", "LEFTP RIGHTP"):
   assert type_in(num, 7, keys + " EXE EXIT EXIT") == 7, keys
 # 6 fractions inside of each other are the most, and the rest is ignored
 assert abs(type_in(num, 0, "1 FRAC " * 9 + "2 EXE") - 1112) < 1e-9
@@ -890,7 +903,7 @@ for i in range(3000):
   right += 1
 assert right > 2000, right
 # Any keys, also in small steps with drawing
-KEYS2 = "0 1 5 DOT FRAC FRAC POWER SQUARE SHIFT SHIFT EXP DEL DEL LEFT LEFT RIGHT RIGHT UP DOWN LEFTP RIGHTP ADD MUL NEG SIN LN LOG XOT F5 F6 ALPHA".split()
+KEYS2 = "0 1 5 DOT FRAC FRAC POWER SQUARE SHIFT SHIFT EXP DEL DEL LEFT LEFT RIGHT RIGHT UP DOWN LEFTP RIGHTP ADD MUL NEG SIN LN LOG XOT F1 OPTN EXE F5 F6 ALPHA".split()
 for i in range(1500):
   kui.form("F", (("Label", "v", num), ("Other", "o", float)), {"v": 1.0})
   kui._press(KEY_1)

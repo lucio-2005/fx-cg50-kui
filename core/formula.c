@@ -12,8 +12,33 @@
 
 static int opens(char c)
 {
-    return c >= F_FRAC && c <= F_EXP;
+    return c >= F_FRAC && c <= F_NROOT;
 }
+
+/* ---- constants ---- */
+
+static ui_constant_t const *constants;
+static int constant_count;
+
+void ui_formula_constants(ui_constant_t const *list, int count)
+{
+    constants = list;
+    constant_count = count < F_CONSTANTS ? count : F_CONSTANTS;
+}
+
+ui_constant_t const *ui_formula_constant(int *count)
+{
+    *count = constant_count;
+    return constants;
+}
+
+static ui_constant_t const *constant(char c)
+{
+    int i = (unsigned char)c - F_CONSTANT;
+    return i >= 0 && i < constant_count ? constants + i : NULL;
+}
+
+/* ---- letters ---- */
 
 static int is_digit(char c)
 {
@@ -95,7 +120,10 @@ static void box(formula_t const *f, int x, int y, int w, int h, int color)
 static uint32_t const *glyph(int size, char c)
 {
     struct ui_font const *font = ui_font(size);
-    return font->rows + font->height * ((c >= 32 && c < 127 ? c : '?') - 32);
+    int i = (unsigned char)c, extra = i - F_MU;
+    i = extra >= 0 && extra <= F_INFINITY - F_MU ? 95 + extra :
+        i >= 32 && i < 127 ? i - 32 : '?' - 32;
+    return font->rows + font->height * i;
 }
 
 /* Letters have the same width, without the space on both sides */
@@ -124,6 +152,22 @@ static ui_size_t letter_size(int size, char c)
     while(first < font->up && !rows[first]) first++;
     while(last >= base && !rows[last]) last--;
     return (ui_size_t){ letter_width(size), base - first, last + 1 - base };
+}
+
+/* Letters next to each other. Returns the size of all of them. */
+static ui_size_t word(formula_t const *f, int size, char const *str, int x, int y,
+    int paint)
+{
+    ui_size_t all = { -LETTERS, ui_font(size)->cap, 0 };
+    for(; *str; str++)
+    {
+        if(paint) letter(f, size, *str, x + all.w + LETTERS, y);
+        ui_size_t b = letter_size(size, *str);
+        if(b.up > all.up) all.up = b.up;
+        if(b.down > all.down) all.down = b.down;
+        all.w += b.w + LETTERS;
+    }
+    return all;
 }
 
 static int is_sign(char c)
@@ -229,7 +273,7 @@ static ui_size_t row(formula_t const *f, int i, int end, int size, int x, int y,
         if(c == F_EXP10 || (is_sign(c) && (c != '-' || (previous != NOTHING
             && previous != SIGN && !(i && text[i - 1] == '('))))) kind = SIGN;
         else if(c == F_POWER) kind = POWER;
-        else if(last || c == F_FRAC || c == F_ROOT) kind = PART;
+        else if(last || c == F_FRAC || c == F_ROOT || c == F_NROOT) kind = PART;
 
         int gap = previous == NOTHING ? 0 : kind == SIGN || previous == SIGN ?
             space : kind == PART || previous == PART || previous == POWER ?
@@ -264,6 +308,23 @@ static ui_size_t row(formula_t const *f, int i, int end, int size, int x, int y,
             b.w += 11 + LINES;
             b.up += LINES + THICK;
             if(paint) root(f, x, y, -b.up, b.down, b.w);
+        }
+        else if(c == F_NROOT)
+        {
+            /* The index is over the left end of the root */
+            a = row(f, i + 1, next - 1, UI_SMALL, 0, 0, MEASURE, brackets);
+            b = row(f, next, last, size, 0, 0, MEASURE, brackets);
+            int start = a.w > 2 ? a.w - 2 : 0, base = b.down - 6 - LINES - a.down;
+            if(mode)
+            {
+                row(f, i + 1, next - 1, UI_SMALL, x, y + base, mode, brackets);
+                row(f, next, last, size, x + start + 11, y, mode, brackets);
+            }
+            b.w += 11 + LINES;
+            b.up += LINES + THICK;
+            if(paint) root(f, x + start, y, -b.up, b.down, b.w);
+            b.w += start;
+            if(a.up - base > b.up) b.up = a.up - base;
         }
         else if(c == '(' && last)
         {
@@ -316,14 +377,7 @@ static ui_size_t row(formula_t const *f, int i, int end, int size, int x, int y,
         }
         else if(c >= F_SIN && c <= F_LN)
         {
-            char const *name = names[c - F_SIN];
-            b.w = -LETTERS;
-            for(; *name; name++, b.w += letters + LETTERS)
-            {
-                if(paint) letter(f, size, *name, x + b.w + LETTERS, y);
-                a = letter_size(size, *name);
-                if(a.down > b.down) b.down = a.down;
-            }
+            b = word(f, size, names[c - F_SIN], x, y, paint);
             if(c >= F_ASIN && c <= F_ATAN)
             {
                 int raised = y - cap + (cap + 1) / 2;
@@ -335,6 +389,17 @@ static ui_size_t row(formula_t const *f, int i, int end, int size, int x, int y,
                 }
                 b.w += 2 * w;
                 b.up = y - raised + ui_font(UI_SMALL)->cap;
+            }
+        }
+        else if(constant(c))
+        {
+            ui_constant_t const *k = constant(c);
+            b = word(f, size, k->symbol, x, y, paint);
+            if(k->index[0])
+            {
+                a = word(f, UI_SMALL, k->index, x + b.w + LETTERS, y + 3, paint);
+                b.w += a.w + LETTERS;
+                if(a.down + 3 > b.down) b.down = a.down + 3;
             }
         }
         else
@@ -405,7 +470,9 @@ int ui_formula_read(char *formula, int max, char const *text, int len)
                 continue;
             }
         }
-        if((unsigned char)text[i] >= ' ') formula[n++] = text[i];
+        /* The bytes of other letters are for constants here */
+        if(!inside(text[i]) && (unsigned char)text[i] >= ' ')
+            formula[n++] = (unsigned char)text[i] < 127 ? text[i] : '?';
     }
     formula[n] = 0;
     return n;
@@ -457,8 +524,8 @@ int ui_formula_write(char *text, int max, char const *s, char prefix)
     for(int i = 0; s[i]; i++)
     {
         char c = s[i], str[2] = { c, 0 };
-        /* What's written has at most 7 letters for each byte */
-        if(o.len + 16 > max) return -1;
+        /* Constants are the longest */
+        if(o.len + 24 > max) return -1;
         if(is_digit(c)) { if(number < 0) number = o.len; }
         else if(c != F_EXP10) number = -1;
 
@@ -473,7 +540,7 @@ int ui_formula_write(char *text, int max, char const *s, char prefix)
             if(k > first && k == end)
             {
                 put(&o, "e");
-                if(o.len + end - i + 16 > max) return -1;
+                if(o.len + end - i + 24 > max) return -1;
                 for(k = i + 1; k < end; k++) str[0] = s[k], put(&o, str);
                 i = end;
                 number = -1;
@@ -495,14 +562,22 @@ int ui_formula_write(char *text, int max, char const *s, char prefix)
             stack[depth++] = c;
             if((c == F_ROOT || c == F_EXP) && o.len && is_letter(text[o.len - 1]))
                 put(&o, " ");
-            put(&o, c == F_FRAC ? "((" : c == F_ROOT ? "sqrt(" : c == F_POWER ?
+            put(&o, c == F_FRAC || c == F_NROOT ? "((" : c == F_ROOT ? "sqrt(" : c == F_POWER ?
                 "^(" : c == F_EXP ? "exp(" : "");
         }
-        else if(c == F_NEXT) put(&o, ")/(");
+        else if(c == F_NEXT)
+            put(&o, depth && stack[depth - 1] == F_NROOT ? ")root(" : ")/(");
+        else if(constant(c))
+        {
+            put(&o, "(");
+            put(&o, constant(c)->value);
+            put(&o, ")");
+        }
         else if(c == F_END)
         {
             char kind = depth ? stack[--depth] : F_ROOT;
-            put(&o, kind == F_FRAC || kind == F_EXP10 ? "))" : ")");
+            put(&o, kind == F_FRAC || kind == F_NROOT || kind == F_EXP10
+                ? "))" : ")");
         }
         else put(&o, str);
     }
