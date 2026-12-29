@@ -232,4 +232,79 @@ def matrices(keys):
   return draw
 TABLES += [matrices(k) for k in ("", "DOWN", "DOWN DOWN", "UP EXE", "EXE", "EXE 9 EXE EXIT", "DOWN EXE", "DOWN DOWN EXE")]
 
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS + TABLES
+# Circuits: every part in all directions, and the ones of the SPICE examples
+def circuit(text, x=8, y=30):
+  def draw():
+    kui.title("CIRCUIT")
+    kui.circuit(x, y, text)
+  return draw
+def turned(parts):
+  text = ""
+  for i, p in enumerate(parts):
+    for k, (direction, x, y) in enumerate((("right", 0, 1), ("down", 6, 0), ("left", 12, 1), ("up", 16, 2))):
+      if p[0] in "QMU": x, y = ((0, 1), (7, 0), (12, 1), (17, 2))[k]
+      text += "%s %d,%d %s %s\n" % (p.split(" ")[0], x, y + 4 * i, direction, " ".join(p.split(" ")[1:]))
+  return circuit(text)
+RLC = """V1 1,1 down pulse 5V
+wire 1,1 2,1
+R1 2,1 right 100
+wire 4,1 5,1
+L1 5,1 right 10mH
+wire 7,1 10,1
+C1 9,1 down 1uF
+node 10,1 out
+wire 1,3 9,3
+gnd 5,3"""
+RECTIFIER = """V1 1,1 down ac 6V
+wire 1,1 2,1
+D1 2,1 right 1N4148
+wire 4,1 9,1
+C1 6,1 down polar 47uF
+R1 8,1 down 1k
+node 9,1 out
+wire 1,3 8,3
+gnd 4,3"""
+AMPLIFIER = """V1 1,4 down ac 1V
+C1 1,4 right 10uF
+wire 3,4 8,4
+vcc 9,1 12V
+wire 5,2 5,1 9,1
+R1 5,2 down 47k
+R2 5,4 down 10k
+R3 9,1 down 3.9k
+wire 9,3 13,3
+node 13,3 out
+Q1 8,4 right BC547
+R4 9,5 down 1k
+wire 5,6 5,7
+gnd 1,6
+gnd 5,7
+gnd 9,7"""
+INVERTER = """node 0,1 in
+R1 0,1 right 1k
+wire 2,1 3,1
+U1 3,1 right
+wire 3,3 3,4
+gnd 3,4
+wire 2,1 2,-1 3,-1
+R2 3,-1 right 10k
+wire 5,-1 7,-1 7,2 6,2
+wire 7,2 8,2
+node 8,2 out"""
+CIRCUITS = [turned(p) for p in (("R1 4.7k", "R2 box 1k", "R3 var 1k"), ("L1 10mH", "L2 core 1H", "C1 1nF"), ("C2 polar 1uF", "D1", "D2 led red"),
+  ("D3 zener 5V1", "S1", "S2 closed"), ("V1 5V", "V2 ac 230V", "V3 pulse"), ("V4 battery 9V", "I1 1mA", "I2 ac 1A"),
+  ("Q1", "Q2 pnp BC557", "Q3 flip"), ("M1", "M2 pmos", "M3 flip BS170"), ("U1 LM358",), ("U2 flip",), ("T1 10:1",))]
+def schematic(keys, text, values):
+  def draw():
+    kui.schematic("SCHEMATIC", text, dict(values), None, (("RUN", None),))
+    press(keys)
+    kui._draw()
+    kui.back()
+  return draw
+PARTS_RLC = {"V1": 5, "R1": 100, "L1": 10e-3, "C1": 1e-6}
+CIRCUITS += [schematic("RIGHT", RLC, PARTS_RLC), schematic("RIGHT RIGHT 4 DOT 7 F5", RLC, PARTS_RLC), schematic("", AMPLIFIER, {}),
+  schematic("DOWN DOWN RIGHT", "R1 0,0 down\nR2 0,12 down\nR3 30,12 down 1\nwire 0,2 0,12\nwire 0,14 30,14", {"R1": 1, "R2": 2.2e3, "R3": 3e16}),
+  schematic("DOWN DOWN RIGHT RIGHT", "R1 0,0 down\nR2 30,12 down 4", {})]
+CIRCUITS += [circuit(RLC), circuit(RECTIFIER), circuit(AMPLIFIER), circuit(INVERTER)]
+
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS + TABLES + CIRCUITS

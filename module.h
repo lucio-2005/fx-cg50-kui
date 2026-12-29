@@ -97,8 +97,8 @@ mp_obj_t matrix_latex(mp_obj_t matrix);
 /* Draw a formula in the middle between two lines, if it fits */
 void formula_between(char const *latex, int y1, int y2);
 
-/* Add the functions of form.c, dialog.c, files.c, graph.c, eng.c, table.c and
-   matmath.c, when the module is imported */
+/* Add the functions of form.c, dialog.c, files.c, graph.c, eng.c, table.c,
+   matmath.c and schema.c, when the module is imported */
 void form_init(void);
 void dialog_init(void);
 void files_init(void);
@@ -106,4 +106,7 @@ void graph_init(void);
 void eng_init(void);
 void table_init(void);
 void matmath_init(void);
+void schema_init(void);
 mp_obj_t eng_parse(void);
+/* The type number(unit) */
+mp_obj_t eng_number(mp_obj_t unit);

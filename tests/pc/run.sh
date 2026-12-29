@@ -33,6 +33,16 @@ options=(VARIANT_DIR="$PWD/tests/pc/variant" USER_C_MODULES="$PWD/tests/pc/modul
 gcc -std=gnu11 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I. -o "$build/formula" \
     tests/pc/formula.c core/formula.c core/ui.c core/draw.c
 "$build/formula"
+gcc -std=gnu11 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I. -o "$build/circuit" \
+    tests/pc/circuit.c circuit/circuit.c core/formula.c core/ui.c core/draw.c
+# The circuits in tests/scenes.py and in the examples
+python3 - tests/scenes.py examples/tbox/*.py >"$build/circuits.txt" <<'END'
+import re, sys
+for path in sys.argv[1:]:
+    print("\n\n".join(t for t in re.findall(r'"""(.*?)"""', open(path).read(), re.S)
+        if re.search(r"^wire \d", t, re.M)), end="\n\n")
+END
+"$build/circuit" "$build/circuits.txt"
 
 args=("$@")
 if [ "${1:-}" = expected ]; then

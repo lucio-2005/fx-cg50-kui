@@ -250,6 +250,11 @@ static mp_obj_t phasor(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(phasor_obj, 0, phasor);
 
+mp_obj_t eng_number(mp_obj_t unit)
+{
+    return call1(MP_OBJ_FROM_PTR(&number_obj), unit);
+}
+
 /* Function that reads a real number or calculation */
 mp_obj_t eng_parse(void)
 {

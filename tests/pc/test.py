@@ -435,11 +435,11 @@ class spice:
       {"frequency": x, "vdb(out)": x, "vp(out)": x})
     tr.sweep, ac.sweep, ac.xlog = "time", "frequency", True
     return ac, tr
-toolbox.run("5 UP EXE EXIT EXIT EXIT")   # a message, without it
+toolbox.run("5 F1 EXIT EXIT EXIT")   # a message, without it
 sys.modules["spice"] = spice
 graphs = " EXE LEFT EXIT DOWN EXE ADD EXIT EXIT"
 for spice.fails, keys, shown_errors in ((0, "NO NO NO" + graphs, 0), (0, "EXIT", 0), (1, "NO NO NO EXE", 1)):
-  toolbox.run("5 UP EXE " + keys + " EXIT EXIT", shown_errors)
+  toolbox.run("5 F1 " + keys + " EXIT EXIT", shown_errors)
 del sys.modules["spice"]
 print("lists and windows ok")
 
@@ -1043,7 +1043,7 @@ for name, _, items in toolbox.module("solver", "2").EQUATIONS:
     for key, _, _, start, _ in items: v[key] = start * random.uniform(.1, 10)
     v[items[-1][0]] = items[-1][4](v)
 errors = kui._errors()
-for tool in "1 2 3 4 6 7 8 9 A B".split():
+for tool in "1 2 3 4 5 6 7 8 9 A B".split():
   for i in range(40):
     gc.threshold(2000 if i % 4 == 0 else 50000)
     toolbox.random_keys(toolbox.codes(tool) + [random.choice(ALL + [0, 0, 0, KEY_EXE, KEY_DOWN, KEY_F1, KEY_F2, KEY_ADD])
@@ -1149,6 +1149,34 @@ for i in range(400):
   while kui._blocks(): kui.back()
 gc.threshold(20000)
 print("tables ok")
+
+# Circuits
+def change(keys, values, text=scenes.RLC):
+  log.clear()
+  kui.schematic("C", text, values, log.append, (("X", kui.back),))
+  for k in keys.split(): scenes.press(k); kui._draw()
+  while kui._blocks(): kui.back()
+  return values
+c = {"R1": 100, "C1": 1e-6}
+assert change("5 F6 EXE", dict(c)) == {"R1": 5000, "C1": 1e-6} and log == ["R1"]
+assert change("RIGHT 1 FRAC 2 EXE", dict(c)) == {"R1": 100, "C1": .5} and log == ["C1"]
+assert change("RIGHT LEFT 7 EXIT EXE EXE", dict(c)) == c and log == []
+assert change("EXE DEL EXE LEFT UP DOWN", dict(c))["R1"] == 10
+assert change("1 LEFTP EXE EXIT EXIT", dict(c)) == c
+assert change("5 EXE LEFT RIGHT", {}) == {} and change("5 EXE", {"X": 1}) == {"X": 1}
+assert kui.circuit(0, 0, "") == (1, 1) and kui.circuit(0, 0, "# x\n\nwire 0,0 3,0") == (50, 2)
+def mistake(text):
+  try: kui.circuit(0, 0, text)
+  except ValueError as e: return str(e)
+for text, message in (("R1", "line 1: a position is missing, such as 3,1"), ("\nX1 1,1", "line 2: unknown part"), ("wire 1,1", "line 1: a position is missing, such as 3,1"),
+    ("wire 1,1 2,2", "line 1: wires can't be diagonal"), ("R1 1,1\n" * 70, "line 65: too many parts"), ("wire 1,1 1,2 1,1 1,2\n" * 50, "line 43: too many wires")):
+  assert mistake(text) == message, (text[:20], mistake(text))
+for bad in (lambda: kui.schematic("x", "R1"), lambda: kui.schematic(5, ""), lambda: kui.schematic("x", 5), lambda: kui.schematic("x", "R1 1,1", {"R1": "a"}),
+    lambda: kui.schematic("x", "R1 1,1", 5), lambda: kui.circuit(0, 0, "", 0, 5)): raises(bad)
+kui.schematic("C", scenes.RLC, dict(c), lambda k: kui.back())
+scenes.press("5 EXE")
+assert kui._blocks() == 0
+print("circuits ok")
 
 # Matrices in forms
 v = {"a": [[1.0, 2.0], [3.0, 4.0]], "e": []}
