@@ -1,4 +1,6 @@
 #include "core/ui.h"
+#include <string.h>
+#include "core/formula.h"
 #include "core/ui_fonts.h"
 
 static struct ui_font const *const fonts[] = { &font_small, &font_medium,
@@ -16,6 +18,11 @@ static int inside(char c)
 static int index_of(char c)
 {
     return (c >= 32 && c < 127) ? c - 32 : '?' - 32;
+}
+
+struct ui_font const *ui_font(int font)
+{
+    return fonts[font];
 }
 
 int ui_text_width(int font, char const *str)
@@ -102,7 +109,18 @@ void ui_fkeys(char const *const labels[6])
         for(int k = 0; k < 6; k++)
             ui_box(x + 61 - k, 209 + k, x + 61, 209 + k, WHITE);
 
-        int center = x + 30;
+        int center = x + 30, arrow = s[0] == UI_ARROW_UP || s[0] == UI_ARROW_DOWN;
+        if(arrow)
+        {
+            /* 7 pixels, and 4 to the label */
+            int up = *s++ == UI_ARROW_UP;
+            int letters = ui_text_width(UI_SMALL, s) / 8;
+            int left = center - (8 * (letters > 5 ? 5 : letters) + 11) / 2;
+            for(int k = 0; k < 4; k++)
+                ui_box(left + k, up ? 205 - k : 202 + k, left + 6 - k,
+                    up ? 205 - k : 202 + k, WHITE);
+            center += 6;
+        }
         if(s[0] == '>')
         {
             for(int k = 0; k < 5; k++)
@@ -113,7 +131,7 @@ void ui_fkeys(char const *const labels[6])
         /* 7 letters fit */
         char label[8];
         int n = 0;
-        for(; *s && n < (center > x + 30 ? 6 : 7); s++)
+        for(; *s && n < (arrow ? 5 : center > x + 30 ? 6 : 7); s++)
             if(!inside(*s)) label[n++] = *s;
         label[n] = 0;
         ui_text(UI_SMALL, center, 199, 1, WHITE, label);
@@ -136,50 +154,72 @@ void ui_scrollbar(int first, int shown, int total)
     ui_box(381, y + 1, 382, y + h - 1, RGB(0, 1, 26));
 }
 
+/* Row with the same space over and under the capital letters, if it's selected */
+static void selection(int y, int h)
+{
+    ui_box(0, y + 1, 377, y + h, BLACK);
+}
+
 void ui_line(int row, char const *str, int selected, int color)
 {
     int y = UI_TOP + 24 * row;
-    if(selected) ui_box(0, y, 377, y + 23, BLACK);
+    if(selected) selection(y, UI_FIELD);
     ui_text(UI_LARGE, 4, y + 6, 0, selected ? WHITE : color, str);
 }
 
-void ui_button(int row, char const *str, int selected)
+void ui_button(int y, char const *str, int selected)
 {
-    int y = UI_TOP + 24 * row;
-    ui_line(row, "", selected, BLACK);
+    int color = selected ? WHITE : BLACK;
+    if(selected) selection(y, UI_FIELD);
     for(int k = 0; k < 6; k++)
-        ui_box(6 + k, y + 6 + k, 6 + k, y + 16 - k, selected ? WHITE : BLACK);
-    ui_text(UI_LARGE, 16, y + 6, 0, selected ? WHITE : BLACK, str);
+        ui_box(6 + k, y + 7 + k, 6 + k, y + 17 - k, color);
+    ui_text(UI_LARGE, 16, y + 6, 0, color, str);
 }
 
-int ui_field(int row, char const *label, int column, char const *value,
-    char mark, int selected, int editing, int *x, int *y)
+/* Copy up to [max] letters */
+static void copy(char *part, char const *str, int max)
 {
-    char part[40];
-    int step = fonts[UI_LARGE]->width + fonts[UI_LARGE]->gap;
-    int color = selected ? WHITE : BLACK, n = 0;
-    int letters = 37 - column - 1;
-    char colon[2] = { mark, 0 };
+    int n = 0;
+    for(; *str && n < max; str++)
+        if(!inside(*str)) part[n++] = *str;
+    part[n] = 0;
+}
 
-    *x = 4 + step * (column + 1);
-    *y = UI_TOP + 24 * row + 6;
-    ui_line(row, "", selected, BLACK);
-    for(; *label && n < column; label++)
-        if(!inside(*label)) part[n++] = *label;
-    part[n] = 0;
-    ui_text(UI_LARGE, 4, *y, 0, color, part);
-    ui_text(UI_LARGE, *x - step, *y, 0, color, colon);
-    if(editing)
+/* Draws the label and returns where the value starts */
+static int label_draw(int y, char const *label, int column, char mark, int color)
+{
+    char part[40], colon[2] = { mark, 0 };
+    copy(part, label, column);
+    ui_text(UI_LARGE, 4, y, 0, color, part);
+    ui_text(UI_LARGE, 4 + 10 * column, y, 0, color, colon);
+    return 4 + 10 * (column + 1);
+}
+
+void ui_field(int y, char const *label, int column, char const *value,
+    char mark, int selected, int formula)
+{
+    char part[64];
+    int color = selected ? WHITE : BLACK;
+
+    if(selected) selection(y, UI_FIELD);
+    int x = label_draw(y + 6, label, column, mark, color);
+    copy(part, value, formula ? 60 : 36 - column);
+    if(formula)
     {
-        ui_box(*x - 1, *y - 4, 375, *y + 15, WHITE);
-        *x += 2;
-        return letters;
+        char text[80];
+        ui_area_t area = { x, y, UI_BOX_X2, y + 23 };
+        if(ui_formula_read(text, sizeof text, part, strlen(part)) >= 0)
+            ui_formula_draw(text, x + 1, y + 19, color, color, &area);
+        return;
     }
-    for(n = 0; *value && n < letters; value++)
-        if(!inside(*value)) part[n++] = *value;
-    part[n] = 0;
-    ui_text(UI_LARGE, *x, *y, 0, color, part);
-    return letters;
+    ui_text(UI_LARGE, x, y + 6, 0, color, part);
+}
+
+void ui_field_box(int y, int h, char const *label, int column, char mark, int *x)
+{
+    selection(y, h);
+    *x = label_draw(y + 1 + (h - 13) / 2, label, column, mark, WHITE) - 1;
+    ui_box(*x, y + 3, UI_BOX_X2, y + h - 2, WHITE);
 }
 
 /* ---- windows ---- */
@@ -212,14 +252,21 @@ static char const *next_line(char const *str, char line[33])
     return *end == '\n' ? end + 1 : end;
 }
 
-int ui_dialog(char const *str, int space)
+int ui_dialog_lines(char const *str)
 {
     char line[33];
     int lines = 0;
-    char const *s = str;
-    do s = next_line(s, line), lines++; while(*s && lines < 5);
+    do str = next_line(str, line), lines++; while(*str && lines < 5);
+    return lines;
+}
 
-    int h = 24 * (lines + space) + 12, y = (UI_H - h) / 2;
+int ui_dialog(char const *str, int space)
+{
+    char line[33];
+    int lines = ui_dialog_lines(str);
+    char const *s;
+
+    int h = 24 * lines + space + 12, y = (UI_H - h) / 2;
     /* The F-keys of the screen below don't work */
     draw_rect(0, UI_Y + 192, SCREEN_W - 1, SCREEN_H - 1, WHITE);
     ui_window(18, y, 365, y + h);
@@ -234,13 +281,13 @@ int ui_dialog(char const *str, int space)
 
 void ui_message(char const *str)
 {
-    int y = ui_dialog(str, 1);
+    int y = ui_dialog(str, 24);
     ui_text(UI_LARGE, UI_W / 2, y, 1, BLACK, "Press:[EXIT]");
 }
 
 void ui_progress(int percent, char const *str)
 {
-    int y = ui_dialog(str, percent < 0 ? 1 : 2);
+    int y = ui_dialog(str, percent < 0 ? 24 : 48);
     if(percent > 100) percent = 100;
     if(percent >= 0)
     {

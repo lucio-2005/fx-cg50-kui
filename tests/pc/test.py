@@ -44,7 +44,7 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   for i in range(4): kui_pc.keys += [KEY_EXE, KEY_EXIT, KEY_DOWN]
   kui_pc.keys += [KEY_EXIT]
   import charts
-  kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_DOT, KEY_2, KEY_F1, KEY_F1, KEY_F1, KEY_EXE, KEY_EXIT]
+  kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_DOT, KEY_2, KEY_F5, KEY_F5, KEY_F5, KEY_EXE, KEY_EXIT]
   import rcfilter
   kui.delete(sketch.__file__.replace("sketch.py", "sketch.set"))
   sys.exit()
@@ -265,6 +265,7 @@ assert type_in(int, 5, "NEG NEG EXE EXIT DEL 3 EXE") == -3
 assert type_in(int, 5, "DEL EXE") == 5
 assert type_in(float, 1.0, "2 DOT 5 EXP NEG 3 EXE") == 2.5e-3
 assert type_in(float, 1.0, "2 DOT DOT EXE") == 1.0
+assert type_in(float, 1e-7, "EXE DEL DEL 6 EXE") == 1e-6 and type_in(float, 0, "1 FRAC 4 EXE") == .25
 # On and off, and choices
 assert type_in(bool, None, "") is False
 assert type_in(bool, None, "EXE") is True and type_in(bool, True, "LEFT") is False
@@ -796,26 +797,109 @@ for i in range(3000):
 # Typing them in a form
 log = []
 num = kui.number("ohm")
-assert type_in(num, 0, "4 DOT 7 F2 EXE") == 4700 and type_in(num, 0, "1 0 0 F1 F1 F1 EXE") == 1e-7
-# F1 and F2 go through p n u m - k M G, and around
+assert type_in(num, 0, "4 DOT 7 F6 EXE") == 4700 and type_in(num, 0, "1 0 0 F5 F5 F5 EXE") == 1e-7
+# F5 and F6 go through p n u m - k M G, and around
 up = ["1"] + ["1" + c for c in "kMGpnum"] + ["1"]
-for i, s in enumerate(up): assert type_in(num, 0, "1 " + "F2 " * i + "EXE") == E(s), s
-for i, s in enumerate(up): assert type_in(num, 0, "1 " + "F1 " * (8 - i) + "EXE") == E(s), s
-# The number at the cursor, also in the middle, in 4k7 and in calculations
-for keys, s in (("4 7 LEFT F2", "47k"), ("4 F2 7 F2", "4M7"), ("4 F2 7 LEFT F1", "47"), ("2 MUL 3 F1", "2*3m"),
-    ("2 MUL 3 LEFT LEFT F1", "2m*3"), ("2 F1 ADD 3 F2 LEFT LEFT LEFT F1", "2u+3k"), ("LEFTP 2 RIGHTP F2", "(2)"),
-    ("F1 2", "2"), ("2 SHIFT EXP F2", "2pi"), ("1 EXP 3 F2", "1e3k"),
-    ("SHIFT SQUARE 4 F1 RIGHTP", "sqrt(4m)"), ("5 F2 5 DEL", "5k")):
-  assert type_in(num, 0, keys + " EXE") == E(s), (keys, s)
-# The unit isn't part of the text, so prefixes can be changed in an old value
-assert type_in(num, 4700, "EXE F2 EXE") == 4.7e6 and type_in(num, 4700, "EXE DEL DEL EXE") == 4
-assert type_in(kui.phasor("V"), 3 + 4j, "EXE F1 EXE") == 3 + .004j
-assert type_in(kui.number("dB"), 3, "EXE F1 F2 1 EXE") == 31
-assert type_in(num, 0, "1 ALPHA F2 F2 EXE") == 1e6
-assert type_in(num, 0, "SHIFT SQUARE 1 6 RIGHTP EXE") == 4 and type_in(num, 0, "3 SQUARE EXE") == 9
-assert type_in(num, 0, "2 SHIFT EXP EXE") == 2 * math.pi and type_in(num, 0, "LOG 1 0 0 RIGHTP EXE") == 2
-assert type_in(num, 0, "2 ALPHA FRAC EXE") == 2e9 and type_in(num, 0, "1 EXP NEG 3 EXE") == .001
-assert type_in(num, 7, "1 LEFTP EXE EXIT EXIT") == 7 and type_in(num, 7, "3 SHIFT 0 EXE EXIT EXIT") == 7
+for i, s in enumerate(up): assert type_in(num, 0, "1 " + "F6 " * i + "EXE") == E(s), s
+for i, s in enumerate(up): assert type_in(num, 0, "1 " + "F5 " * (8 - i) + "EXE") == E(s), s
+for keys, s in (
+    # The prefix is for the whole field, wherever the cursor is
+    ("2 F6 MUL 3", "6k"), ("1 FRAC F6 4", "250"), ("4 7 LEFT F6", "47k"),
+    ("5 EXP 3 F6", "5M"), ("NEG 2 DOT 2 F5", "-2.2m"), ("2 F6 F5", "2"), ("1 ALPHA F6 F6", "1M"),
+    # Structures
+    ("1 FRAC 4", ".25"), ("FRAC 1 DOWN 4", ".25"), ("FRAC DOWN 4 UP 1", ".25"), ("1 ADD 2 FRAC 4", "1.5"),
+    ("LEFTP 1 ADD 2 RIGHTP FRAC 4", ".75"), ("2 SHIFT EXP FRAC 2", "pi"), ("SIN 0 RIGHTP FRAC 4", "0"),
+    ("1 FRAC 4 RIGHT MUL 8", "2"), ("3 SQUARE FRAC 2", "4.5"), ("5 EXP 3 RIGHT FRAC 2", "2500"),
+    ("1 FRAC 2 RIGHT FRAC 2", ".25"), ("1 DIV 4", ".25"), ("1 DIV 2 EXP 3", "1/2000"),
+    ("SHIFT SQUARE 1 6", "4"), ("SHIFT SQUARE 1 6 RIGHT ADD 1", "5"), ("3 SQUARE", "9"), ("3 SQUARE ADD 1", "10"),
+    ("2 POWER 3 RIGHT ADD 1", "9"), ("2 POWER 1 FRAC 2", "sqrt(2)"), ("4 SHIFT RIGHTP", ".25"),
+    ("2 POWER 3 RIGHT SQUARE", "64"), ("2 EXP 3 RIGHT SQUARE", "4e6"), ("NEG 3 SQUARE", "-9"),
+    ("LEFTP 1 ADD 2 RIGHTP SQUARE SQUARE", "81"), ("SHIFT LN 2 RIGHT SQUARE", "exp(4)"),
+    ("5 EXP 6", "5M"), ("5 EXP NEG 6", "5u"), ("EXP 3", "1k"), ("2 SHIFT LOG 3", "2k"), ("SHIFT LOG 3", "1k"),
+    ("LEFTP 2 RIGHTP EXP 3", "2k"), ("5 EXP 1 ADD 2", "5k"), ("1 DIV 5 EXP 1 ADD 2", "1/5e3"), ("5 EXP 1 FRAC 2", "5*sqrt(10)"),
+    ("SHIFT LN 1", "e"), ("2 SHIFT LN 1", "2exp(1)"), ("SHIFT EXP SHIFT LN 1", "pi*e"), ("2 SHIFT EXP", "2pi"),
+    ("SHIFT EXP COS 0 RIGHTP", "pi"), ("LOG 1 0 0 RIGHTP", "2"),
+    ("SHIFT SIN 1 RIGHTP MUL 2", "pi"), ("SHIFT EXP SHIFT SQUARE 4", "2pi"), ("1 FRAC 2 RIGHT 3", "1.5"),
+    # DEL: into structures, and what's in the other part of a fraction stays
+    ("5 FRAC DEL 7", "57"), ("FRAC DOWN 7 UP DEL", "7"), ("FRAC DEL 3", "3"), ("5 FRAC 2 RIGHT DEL DEL 4", "1.25"),
+    ("5 FRAC 2 LEFT DEL DEL 6 RIGHT RIGHT", "3"), ("3 SQUARE DEL DEL 3", "27"), ("3 SQUARE DEL DEL DEL 3", "33"),
+    ("SHIFT SQUARE DEL 3", "3"), ("SHIFT EXP DEL 3", "3"), ("SIN DEL DEL 3", "3"), ("5 EXP DEL 2", "52"),
+    ("2 POWER 3 LEFT DEL 4", "24^3"),
+    # Up and down, also from fractions inside of fractions
+    ("FRAC FRAC 6 DOWN 3 DOWN 4", ".5"), ("FRAC 1 DOWN FRAC 4 DOWN 2 UP UP 0", "5"),
+    ("FRAC 1 DOWN 2 UP DOWN 5", "1/25"), ("2 ALPHA FRAC", "2G"), ("1 EXP NEG 3", ".001")):
+  v = type_in(num, 0, keys + " EXE")
+  assert abs(v - E(s)) <= 1e-12 * abs(v), (keys, s, v)
+# The unit and prefix aren't part of the text, so they can be changed in an old value
+assert type_in(num, 4700, "EXE F6 EXE") == 4.7e6 and type_in(num, 4700, "EXE DEL DEL EXE") == 4000
+assert type_in(num, 1e30, "EXE DEL EXE") == 1e30 and type_in(num, 1e30, "EXE LEFT DEL EXE") == 1000
+assert type_in(kui.phasor("V"), 3 + 4j, "EXE F5 EXE") == .003 + .004j
+assert type_in(kui.phasor("V"), 0, "1 0 SHIFT XOT 0 F6 EXE") == 10000
+assert type_in(kui.number("dB"), 3, "EXE F5 F6 1 EXE") == 31
+# Nothing is stored while something is missing
+for keys in ("1 LEFTP", "3 SHIFT 0", "FRAC", "3 FRAC", "FRAC DOWN 3", "SHIFT SQUARE", "3 POWER", "5 EXP", "POWER 3", "LEFTP RIGHTP"):
+  assert type_in(num, 7, keys + " EXE EXIT EXIT") == 7, keys
+# 6 fractions inside of each other are the most, and the rest is ignored
+assert abs(type_in(num, 0, "1 FRAC " * 9 + "2 EXE") - 1112) < 1e-9
+# Long formulas
+assert type_in(num, 0, "1 ADD " * 120 + "1 EXE") == 121
+type_in(num, 0, "SHIFT TAN " * 200 + "EXE EXIT EXIT")
+assert type_in(num, 0, "SHIFT SQUARE 1 RIGHT " * 60 + "EXE") == 1
+type_in(num, 0, "LEFTP " * 100 + "1 " + "RIGHTP " * 100 + "EXE")
+
+# Random formulas, typed with the keys, give the same as in Python
+def formula(level):
+  """Keys, and the same for Python"""
+  keys, s = part(level)
+  for i in range(random.randrange(3)):
+    k, sign = random.choice((("ADD", "+"), ("SUB", "-"), ("MUL", "*"), ("DIV", "/")))
+    a, b = part(level)
+    keys += " " + k + " " + a
+    s += sign + b
+  return keys, s
+def part(level):
+  kind = random.randrange(8) if level else 0
+  n = str(random.randrange(1, 100))
+  digits = " ".join(n)
+  if kind < 2: return digits, n + ".0"
+  if kind == 2:
+    e = random.randrange(-9, 10)
+    return digits + " EXP " + ("NEG " if e < 0 else "") + str(abs(e)) + " RIGHT", "%se%d" % (n, e)
+  if kind == 3: return digits + " POWER 3 RIGHT", "(%s.0**3)" % n
+  a, x = formula(level - 1)
+  if kind == 4: return "SHIFT SQUARE " + a + " RIGHT", "root(%s)" % x
+  if kind == 5: return "LEFTP " + a + " RIGHTP SQUARE", "((%s)**2)" % x
+  if kind == 6: return "SHIFT LN 1 DIV LEFTP " + a + " RIGHTP RIGHT", "cmath.exp(1/(%s))" % x
+  b, y = formula(level - 1)
+  return "FRAC " + a + " DOWN " + b + " RIGHT", "((%s)/(%s))" % (x, y)
+import cmath
+def root(x):
+  # The root of a number such as -4-0j is positive
+  x = complex(x)
+  return cmath.sqrt(complex(x.real, x.imag or 0.0))
+right = 0
+z = kui.phasor()
+for i in range(3000):
+  keys, s = formula(3)
+  try: value = eval(s)
+  except (ZeroDivisionError, OverflowError, ValueError): continue
+  if keys.count(" ") > 180 or not 1e-30 < abs(value) < 1e30: continue
+  # Differences of numbers that are almost equal have less digits
+  v = type_in(z, 0j, keys + " EXE")
+  assert abs(v - value) <= 1e-6 * abs(value), (keys, s, v, value)
+  right += 1
+assert right > 2000, right
+# Any keys, also in small steps with drawing
+KEYS2 = "0 1 5 DOT FRAC FRAC POWER SQUARE SHIFT SHIFT EXP DEL DEL LEFT LEFT RIGHT RIGHT UP DOWN LEFTP RIGHTP ADD MUL NEG SIN LN LOG XOT F5 F6 ALPHA".split()
+for i in range(1500):
+  kui.form("F", (("Label", "v", num), ("Other", "o", float)), {"v": 1.0})
+  kui._press(KEY_1)
+  for k in range(random.randrange(120)):
+    scenes.press(random.choice(KEYS2))
+    if k % 4 == 0: kui._draw()
+  scenes.press("EXE")
+  kui._draw()
+  while kui._blocks(): kui.back()
 z = type_in(kui.phasor("V"), 0, "1 0 SHIFT XOT 9 0 EXE")
 assert abs(z - 10j) < 1e-12
 assert type_in(kui.phasor("V"), 0, "3 SUB SHIFT 0 4 EXE") == 3 - 4j
@@ -824,7 +908,7 @@ assert type_in(num, 1234.56789, "EXE EXE") == 1234.56789 and log == []
 assert type_in(float, 1 / 3, "EXE EXE") == 1 / 3
 kui_pc.keys = [KEY_EXE]
 assert kui.ask("R?", num, 1234.56789) == 1234.56789
-kui_pc.keys = [KEY_4, KEY_F2, KEY_7, KEY_EXE]
+kui_pc.keys = [KEY_4, KEY_DOT, KEY_7, KEY_F6, KEY_EXE]
 assert kui.ask("R?", num) == 4700
 
 # The unknown follows the others, until it's typed
@@ -861,7 +945,7 @@ scenes.press("F1")
 assert kui._blocks() == 0
 raises(lambda: kui.ask("x", kui.back), TypeError)
 errors = kui._errors()
-kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_F1, KEY_F1, KEY_F1, KEY_EXE, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_EXIT]
+kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_F5, KEY_F5, KEY_F5, KEY_EXE, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_EXIT]
 import rcfilter
 assert kui_pc.keys == [] and kui._blocks() == 0 and kui._errors() == errors
 v = rcfilter.values

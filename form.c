@@ -11,7 +11,7 @@ typedef struct {
     mp_obj_t label;
     mp_obj_t key;               /* or the function of a button or result */
     mp_obj_t type;
-    char const *unit;           /* with CUSTOM: NULL if it isn't a number */
+    char const *unit;           /* NULL if it isn't shown as a formula */
 } field_t;
 
 typedef struct {
@@ -52,7 +52,7 @@ static int get_field(mp_obj_t fields, int i, field_t *f)
         return n;
 
     f->type = field[2];
-    f->unit = NULL;
+    f->unit = f->type == type_float ? "" : NULL;
     int calculated = mp_obj_is_true(call1(callable, f->key));
     if(f->type == type_str) f->kind = TEXT;
     else if(f->type == type_int) f->kind = INT;
@@ -144,15 +144,20 @@ static void form_draw(ui_screen_t *base)
     mp_obj_t fields = s->fields, values = s->values;
     unsigned int id = base->id;
     field_t f = { 0 };
-    int column = 0, x, y;
+    int column = 0;
 
     int n = get_field(fields, -1, &f);
     if(s->py.selected >= n) {
         s->py.selected = n ? n - 1 : 0;
         s->editing = 0;
     }
-    if(s->first < s->py.selected - UI_ROWS + 1)
-        s->first = s->py.selected - UI_ROWS + 1;
+    /* A formula needs more space, so there are less rows */
+    int height = s->editing ? ui_edit_height(&s->edit) : UI_FIELD;
+    int more = height - UI_FIELD, below = UI_ROWS - (more + 23) / 24;
+    if(!s->editing && s->first > n - UI_ROWS)
+        s->first = n > UI_ROWS ? n - UI_ROWS : 0;
+    if(s->first < s->py.selected - below + 1)
+        s->first = s->py.selected - below + 1;
     if(s->first > s->py.selected)
         s->first = s->py.selected;
     int first = s->first, selected = s->py.selected;
@@ -169,13 +174,15 @@ static void form_draw(ui_screen_t *base)
     if(column > 20)
         column = 20;
 
-    for(int row = 0; row < UI_ROWS && first + row < n; row++) {
+    int rows = 0, y = UI_TOP;
+    for(int row = 0; y + 24 <= UI_BOTTOM + 1 && first + row < n; row++, rows++) {
         int i = first + row, editing = i == selected && s->editing;
         get_field(fields, i, &f);
         char const *label = mp_obj_str_get_str(f.label), *text = "";
         if(f.kind == BUTTON) {
             port_draw();
-            ui_button(row, label, i == selected);
+            ui_button(y, label, i == selected);
+            y += 24;
             continue;
         }
         if(!editing) {
@@ -187,12 +194,18 @@ static void form_draw(ui_screen_t *base)
         }
         port_draw();
         char mark = f.kind == RESULT || is_unknown(s, &f) ? '=' : ':';
-        int letters = ui_field(row, label, column, text, mark, i == selected,
-            editing, &x, &y);
-        if(editing)
-            ui_edit_draw(&s->edit, x, y, letters);
+        if(editing) {
+            int x;
+            ui_field_box(y, height, label, column, mark, &x);
+            ui_edit_draw(&s->edit, x, y + 3, UI_BOX_X2, y + height - 2);
+            y += height + 1;
+        }
+        else {
+            ui_field(y, label, column, text, mark, i == selected, f.unit != NULL);
+            y += 24;
+        }
     }
-    ui_scrollbar(first, UI_ROWS, n);
+    ui_scrollbar(first, rows, n);
 
     if(selected >= n)
         return;
@@ -268,8 +281,7 @@ static void store(form_t *s, field_t const *f, mp_obj_t value)
 
 static int edit_kind(field_t const *f)
 {
-    return f->kind == INT ? UI_EDIT_INT : f->kind == DECIMAL ? UI_EDIT_DECIMAL :
-        f->unit ? UI_EDIT_NUMBER : UI_EDIT_TEXT;
+    return f->kind == INT ? UI_EDIT_INT : f->unit ? UI_EDIT_NUMBER : UI_EDIT_TEXT;
 }
 
 /* Start typing. The unit of a number is separate from its text. */
@@ -282,7 +294,7 @@ static int edit_start(ui_edit_t *e, char const *text, int length,
             length -= n;
         while(length && text[length - 1] == ' ')
             length--;
-        ui_edit_unit(e, f->unit);
+        ui_edit_unit(e, f->unit, f->kind == CUSTOM);
     }
     return ui_edit_start(e, text, length, edit_kind(f));
 }
@@ -307,12 +319,30 @@ static int start(form_t *s, field_t const *f, int empty)
     return 1;
 }
 
+/* What was typed as a Python string, or 0 */
+static mp_obj_t typed(form_t *s)
+{
+    char text[1400];
+    int length = s->edit.len;
+    if(s->edit.kind != UI_EDIT_NUMBER)
+        return mp_obj_new_str(s->edit.text, length);
+    if(ui_edit_empty(&s->edit)) {
+        message(s, "Something is missing");
+        return 0;
+    }
+    length = ui_edit_calculation(&s->edit, text, sizeof text);
+    if(length < 0) {
+        message(s, "This is too long");
+        return 0;
+    }
+    return mp_obj_new_str(text, length);
+}
+
 /* Read what was typed. Then move the selection by [move]. */
 static void finish(form_t *s, field_t const *f, int move, int n)
 {
     unsigned int id = s->py.base.id;
-    mp_obj_t text = mp_obj_new_str(s->edit.text, s->edit.len);
-    mp_obj_t value = text, *answer, *functions;
+    mp_obj_t value, *answer, *functions;
     size_t size;
 
     /* If nothing changed, keep the value: its text may be rounded */
@@ -322,8 +352,12 @@ static void finish(form_t *s, field_t const *f, int move, int n)
             s->py.selected += move;
         return;
     }
+    if(!(value = typed(s)))
+        return;
     if(f->kind != TEXT) {
-        mp_obj_t args[2] = { f->type, text };
+        mp_obj_t args[2] = { f->type, value };
+        if(f->kind == DECIMAL)
+            args[0] = eng_parse();
         if(f->kind == CUSTOM) {
             mp_obj_get_array(f->type, &size, &functions);
             args[0] = functions[1];
@@ -335,8 +369,6 @@ static void finish(form_t *s, field_t const *f, int move, int n)
         if(!mp_obj_is_true(answer[0])) {
             if(f->kind == INT)
                 message(s, "This isn't a whole number");
-            else if(f->kind == DECIMAL)
-                message(s, "This isn't a number");
             else if(mp_obj_is_true(value))
                 s->message = value;
             else
@@ -371,6 +403,10 @@ static int form_key(ui_screen_t *base, int key)
     if(s->editing) {
         if(s->edit.symbols)
             return ui_edit_key(&s->edit, key);
+        /* Up and down move in fractions first */
+        if((key == PORT_KEY_DOWN || key == PORT_KEY_UP)
+            && ui_edit_key(&s->edit, key))
+            return 1;
         if(key == PORT_KEY_EXE || key == PORT_KEY_DOWN)
             finish(s, &f, 1, n);
         else if(key == PORT_KEY_UP)
@@ -530,10 +566,16 @@ typedef struct {
 static void ask_draw(ui_screen_t *base)
 {
     ask_t *s = (ask_t *)base;
-    int y = ui_dialog(mp_obj_str_get_str(s->text), 1);
-    ui_box(28, y - 6, 355, y + 17, BLACK);
-    ui_box(29, y - 5, 354, y + 16, WHITE);
-    ui_edit_draw(&s->form.edit, 34, y, 32);
+    int height = ui_edit_height(&s->form.edit);
+    char const *text = mp_obj_str_get_str(s->text);
+    /* It must stay over the F-keys */
+    int room = 147 - 24 * ui_dialog_lines(text);
+    if(height > room)
+        height = room;
+    int y = ui_dialog(text, height + 7) - 4;
+    ui_box(28, y, 355, y + height - 1, BLACK);
+    ui_box(30, y + 2, 353, y + height - 3, WHITE);
+    ui_edit_draw(&s->form.edit, 30, y + 2, 353, y + height - 3);
     ui_edit_extras(&s->form.edit);
     if(s->form.message)
         ui_message(mp_obj_str_get_str(s->form.message));

@@ -149,7 +149,7 @@ static void dialog_draw(ui_screen_t *base)
         ui_message(text);
         return;
     }
-    int y = ui_dialog(text, 2);
+    int y = ui_dialog(text, 48);
     ui_text(UI_LARGE, UI_W / 2, y, 1, BLACK, "Yes:[F1]");
     ui_text(UI_LARGE, UI_W / 2, y + 24, 1, BLACK, "No :[F6]");
 }

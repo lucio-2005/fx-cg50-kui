@@ -68,3 +68,4 @@ void dialog_init(void);
 void files_init(void);
 void graph_init(void);
 void eng_init(void);
+mp_obj_t eng_parse(void);

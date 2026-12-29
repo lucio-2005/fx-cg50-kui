@@ -200,6 +200,16 @@ static mp_obj_t phasor(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args)
 }
 static MP_DEFINE_CONST_FUN_OBJ_KW(phasor_obj, 0, phasor);
 
+/* Function that reads a real number or calculation */
+mp_obj_t eng_parse(void)
+{
+    size_t n;
+    mp_obj_t *functions, none = mp_const_none;
+    mp_obj_get_array(mp_call_function_n_kw(MP_OBJ_FROM_PTR(&number_obj), 0, 0,
+        &none), &n, &functions);
+    return functions[1];
+}
+
 void eng_init(void)
 {
     mp_obj_t none = mp_const_none;

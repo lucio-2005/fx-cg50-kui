@@ -1,4 +1,5 @@
 #include "core/edit.h"
+#include "core/formula.h"
 #include <string.h>
 
 /* What the keys type, from the row of X,theta,T down to the row of 0. The
@@ -21,22 +22,84 @@ static int inside(char c)
     return ((unsigned char)c & 0xc0) == 0x80;
 }
 
+/* The prefixes that F5 and F6 go through. The space is for no prefix. */
+#define PREFIXES 8
+#define NO_PREFIX 4
+static char const prefixes[] = "pnum kMG";
+
+static int is_digit(char c)
+{
+    return (c >= '0' && c <= '9') || c == '.';
+}
+
+/* Separate the prefix of a number, such as 4.7k. Prefixes inside of longer
+   calculations stay there. */
+static void read_prefix(ui_edit_t *e)
+{
+    int i = 0, last = e->len - 1;
+    if(last < 1 || !is_digit(e->text[last - 1])) return;
+    for(i = e->text[0] == '-'; i < last; i++)
+        if(!is_digit(e->text[i])) return;
+    for(i = 0; i < PREFIXES; i++)
+    {
+        if(i == NO_PREFIX || prefixes[i] != e->text[last]) continue;
+        e->prefix = i;
+        e->text[--e->len] = 0;
+    }
+}
+
 int ui_edit_start(ui_edit_t *e, char const *text, int len, int kind)
 {
-    if(len > UI_TEXT) return 0;
-    memcpy(e->text, text, len);
-    e->text[len] = 0;
-    e->len = e->cursor = len;
+    e->prefix = NO_PREFIX;
+    if(kind == UI_EDIT_NUMBER)
+    {
+        len = ui_formula_read(e->text, sizeof e->text, text, len);
+        if(len < 0) return 0;
+        e->len = len;
+        if(e->prefixes) read_prefix(e);
+    }
+    else
+    {
+        if(len > UI_TEXT) return 0;
+        memcpy(e->text, text, len);
+        e->text[len] = 0;
+        e->len = len;
+    }
+    e->cursor = e->len;
     e->kind = kind;
     e->shift = e->alpha = e->symbols = e->modified = 0;
     return 1;
 }
 
-void ui_edit_unit(ui_edit_t *e, char const *unit)
+void ui_edit_unit(ui_edit_t *e, char const *unit, int with_prefixes)
 {
     int n = 0;
     for(; n < 8 && unit[n]; n++) e->unit[n] = unit[n];
     e->unit[n] = 0;
+    /* These don't have prefixes */
+    e->prefixes = with_prefixes && strcmp(e->unit, "dB") && strcmp(e->unit, "deg")
+        && strcmp(e->unit, "%");
+}
+
+int ui_edit_calculation(ui_edit_t const *e, char *text, int max)
+{
+    return ui_formula_write(text, max, e->text,
+        e->prefix == NO_PREFIX ? 0 : prefixes[e->prefix]);
+}
+
+int ui_edit_empty(ui_edit_t *e)
+{
+    for(int i = 0; i < e->len; i++)
+    {
+        char c = e->text[i], next = e->text[i + 1];
+        if((c == F_NEXT || (c >= F_FRAC && c <= F_EXP))
+            && (next == F_NEXT || next == F_END))
+        {
+            e->cursor = i + 1;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void insert(ui_edit_t *e, char c)
@@ -60,6 +123,172 @@ static void delete(ui_edit_t *e)
     e->modified = 1;
 }
 
+/* Delete one byte somewhere else */
+static void delete_at(ui_edit_t *e, int i)
+{
+    int cursor = e->cursor;
+    e->cursor = i + 1;
+    delete(e);
+    e->cursor = cursor > i ? cursor - 1 : cursor;
+}
+
+static void insert_at(ui_edit_t *e, int i, char c)
+{
+    int cursor = e->cursor, len = e->len;
+    e->cursor = i;
+    insert(e, c);
+    e->cursor = cursor + (cursor >= i && e->len > len);
+}
+
+/* ---- formulas ---- */
+
+/* DEL in a formula. Structures are only deleted when one of their parts is
+   empty, and what's in the other one stays. */
+static void delete_part(ui_edit_t *e)
+{
+    int i = e->cursor - 1;
+    if(i < 0) return;
+    char c = e->text[i];
+    if(c == F_END) e->cursor--;
+    else if(c == F_NEXT || (c >= F_FRAC && c <= F_EXP))
+    {
+        char after = e->text[i + 1];
+        if(after != F_NEXT && after != F_END)
+        {
+            e->cursor--;
+            return;
+        }
+        int next = 0, start = i;
+        if(c == F_NEXT) start = ui_formula_start(e->text, i + 1);
+        int end = ui_formula_end(e->text, start, &next);
+        delete_at(e, end);
+        if(next) delete_at(e, next - 1);
+        delete_at(e, start);
+    }
+    else delete(e);
+}
+
+/* The bracket that opens the one at [i], or -1 */
+static int opening(char const *text, int i)
+{
+    int depth = 0;
+    for(; i >= 0; i--)
+    {
+        char c = text[i];
+        if(c == F_END) i = ui_formula_start(text, i);
+        else if(c == F_NEXT || (c >= F_FRAC && c <= F_EXP)) return -1;
+        else if(c == ')') depth++;
+        else if(c == '(' && !--depth) return i;
+    }
+    return -1;
+}
+
+/* Start of the number, structure or brackets before [i]. It's negative for the
+   exponent of a power, as its base is before it. */
+static int before(char const *text, int i)
+{
+    if(!i) return 0;
+    char c = text[i - 1];
+    if(c == F_END)
+    {
+        i = ui_formula_start(text, i - 1);
+        /* With the base of a power */
+        return text[i] == F_POWER || text[i] == F_EXP10 ? -i : i;
+    }
+    if(c == ')')
+    {
+        int k = opening(text, i - 1);
+        if(k < 0) return i;
+        return k && text[k - 1] >= F_SIN && text[k - 1] <= F_LN ? k - 1 : k;
+    }
+    if(is_digit(c))
+    {
+        while(i && is_digit(text[i - 1])) i--;
+        return i;
+    }
+    if(c == F_NEXT || (c >= F_FRAC && c <= F_EXP) || strchr("+-*/<(,=", c))
+        return i;
+    return i - 1;
+}
+
+static int term_start(char const *text, int i, int power)
+{
+    /* All of a product without signs, or only the base of a power */
+    while(i)
+    {
+        int k = before(text, i);
+        if(k == i) break;
+        int more = k < 0;
+        i = more ? -k : k;
+        if(power && !more) break;
+    }
+    return i;
+}
+
+/* Structures inside of each other at the deepest place */
+static int depth(char const *text)
+{
+    int now = 0, most = 0;
+    for(; *text; text++)
+    {
+        if(*text >= F_FRAC && *text <= F_EXP && ++now > most) most = now;
+        if(*text == F_END) now--;
+    }
+    return most;
+}
+
+/* Type a structure with [content] in its first part. The cursor goes there, or
+   after the structure if there's something in it. */
+static void insert_part(ui_edit_t *e, char kind, char const *content)
+{
+    int len = strlen(content);
+    if(e->len + len + 8 > UI_TEXT) return;
+
+    if(kind == F_POWER && e->cursor && e->text[e->cursor - 1] == F_END)
+    {
+        /* A power of a power needs brackets */
+        char c = e->text[ui_formula_start(e->text, e->cursor - 1)];
+        if(c == F_POWER || c == F_EXP10 || c == F_EXP)
+        {
+            insert_at(e, term_start(e->text, e->cursor, 1), '(');
+            insert(e, ')');
+        }
+    }
+    int start = kind == F_FRAC ? term_start(e->text, e->cursor, 0) : e->cursor;
+    int filled = start < e->cursor;
+    insert_at(e, start, kind);
+    if(kind == F_FRAC) insert(e, F_NEXT);
+    for(; *content; content++) insert(e, *content);
+    insert(e, F_END);
+    if(!len) e->cursor -= kind == F_FRAC && !filled ? 2 : 1;
+}
+
+/* Go to the other part of a fraction, or of one around it. Returns 0 if there's
+   none in that direction. */
+static int move_vertical(ui_edit_t *e, int key)
+{
+    int level = 0, next = 0;
+    for(int i = e->cursor - 1; i >= 0; i--)
+    {
+        char c = e->text[i];
+        if(c == F_END) level++;
+        else if(c == F_NEXT && !level) next = i;
+        else if(c < F_FRAC || c > F_EXP) continue;
+        else if(level) level--;
+        else
+        {
+            /* The cursor is in this one */
+            if(c == F_FRAC && !next == (key == PORT_KEY_DOWN))
+            {
+                e->cursor = next ? next : ui_formula_end(e->text, i, NULL);
+                return 1;
+            }
+            next = 0;
+        }
+    }
+    return 0;
+}
+
 /* Character of a key, or 0 */
 static char character(ui_edit_t const *e, int key)
 {
@@ -76,114 +305,53 @@ static char character(ui_edit_t const *e, int key)
     return e->lower && c >= 'A' && c <= 'Z' ? c + 32 : c;
 }
 
-static void insert_text(ui_edit_t *e, char const *text)
+/* What the keys type in formulas, where it's different */
+static int formula_key(ui_edit_t *e, int key)
 {
-    while(*text) insert(e, *text++);
-}
-
-/* The prefixes that the F-keys go through. The space is for no prefix. */
-#define PREFIXES 8
-static char const prefixes[] = "pnum kMG";
-
-static int is_digit(char c)
-{
-    return (c >= '0' && c <= '9') || c == '.';
-}
-
-static int is_letter(char c)
-{
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-}
-
-/* Position in [prefixes] of a letter after a number, or -1 */
-static int prefix_at(ui_edit_t const *e, int i)
-{
-    char const *p = e->text[i] ? strchr(prefixes, e->text[i]) : NULL;
-    if(!p || *p == ' ' || !i || !is_digit(e->text[i - 1])) return -1;
-    /* Not in a word, such as 2pi */
-    char next = e->text[i + 1];
-    if(is_letter(next) && next != 'j' && next != 'i') return -1;
-    if(next == 'i' && e->text[i] == 'p') return -1;
-    return p - prefixes;
-}
-
-/* Find the prefix of the number at the cursor. Returns -1 if there's no number,
-   and otherwise its position in [prefixes]. *place is where it is or would be. */
-static int find_prefix(ui_edit_t const *e, int *place)
-{
-    int i = e->cursor;
-    if(i && prefix_at(e, i - 1) >= 0)
-    {
-        *place = i - 1;
-        return prefix_at(e, i - 1);
-    }
-    if(!is_digit(e->text[i]) && !(i && is_digit(e->text[i - 1]))) return -1;
-
-    /* 4k7 */
-    int start = i;
-    while(start && is_digit(e->text[start - 1])) start--;
-    if(start && prefix_at(e, start - 1) >= 0)
-    {
-        *place = start - 1;
-        return prefix_at(e, start - 1);
-    }
-    while(is_digit(e->text[i])) i++;
-    *place = i;
-    return prefix_at(e, i) >= 0 ? prefix_at(e, i) : 4;
-}
-
-/* These don't have prefixes */
-static int has_prefixes(ui_edit_t const *e)
-{
-    return strcmp(e->unit, "dB") && strcmp(e->unit, "deg")
-        && strcmp(e->unit, "%");
-}
-
-/* Change the prefix of the number at the cursor, to a smaller or larger one */
-static void change_prefix(ui_edit_t *e, int direction)
-{
-    int place, old = find_prefix(e, &place), cursor = e->cursor;
-    if(old < 0) return;
-    char next = prefixes[(old + direction + PREFIXES) % PREFIXES];
-
-    if(old != 4)
-    {
-        e->cursor = place + 1;
-        delete(e);
-        if(cursor > place) cursor--;
-    }
-    if(next != ' ' && e->len < UI_TEXT)
-    {
-        e->cursor = place;
-        insert(e, next);
-        if(cursor >= place) cursor++;
-    }
-    e->cursor = cursor;
-}
-
-/* What the keys type in calculations, where it's different */
-static int number_key(ui_edit_t *e, int key)
-{
-    static struct { uint8_t key; char plain[6], shifted[6]; } const keys[] = {
-        { PORT_KEY_XOT, "", "<" },
-        { PORT_KEY_LOG, "log(", "10^(" },
-        { PORT_KEY_LN, "ln(", "exp(" },
-        { PORT_KEY_SIN, "sin(", "asin(" },
-        { PORT_KEY_COS, "cos(", "acos(" },
-        { PORT_KEY_TAN, "tan(", "atan(" },
-        { PORT_KEY_SQUARE, "^2", "sqrt(" },
-        { PORT_KEY_EXP, "e", "pi" },
+    static struct { uint8_t key; char plain, shifted; } const keys[] = {
+        { PORT_KEY_XOT, 0, '<' },
+        { PORT_KEY_LOG, F_LOG, 0 },
+        { PORT_KEY_LN, F_LN, F_EXP },
+        { PORT_KEY_SIN, F_SIN, F_ASIN },
+        { PORT_KEY_COS, F_COS, F_ACOS },
+        { PORT_KEY_TAN, F_TAN, F_ATAN },
+        { PORT_KEY_FRAC, F_FRAC, F_FRAC },
+        { PORT_KEY_POWER, F_POWER, 0 },
+        { PORT_KEY_SQUARE, 0, F_ROOT },
+        { PORT_KEY_EXP, 0, F_PI },
     };
-    if(key == PORT_KEY_F1 || key == PORT_KEY_F2)
+    int shift = e->shift;
+    char last = e->cursor ? e->text[e->cursor - 1] : 0;
+
+    if((key == PORT_KEY_EXP && !shift) || (key == PORT_KEY_LOG && shift))
     {
-        if(has_prefixes(e)) change_prefix(e, key == PORT_KEY_F1 ? -1 : 1);
+        /* Part of the number before it, or a power of 10 */
+        e->shift = 0;
+        if(key == PORT_KEY_EXP && is_digit(last))
+        {
+            insert_part(e, F_EXP10, "");
+            return 1;
+        }
+        if(before(e->text, e->cursor) != e->cursor) insert(e, '*');
+        insert(e, '1');
+        insert(e, '0');
+        insert_part(e, F_POWER, "");
+        return 1;
+    }
+    if((key == PORT_KEY_SQUARE && !shift) || (key == PORT_KEY_RIGHTP && shift))
+    {
+        e->shift = 0;
+        insert_part(e, F_POWER, key == PORT_KEY_SQUARE ? "2" : "-1");
         return 1;
     }
     for(int i = 0; i < (int)(sizeof keys / sizeof *keys); i++)
     {
         if(key != keys[i].key) continue;
-        insert_text(e, e->shift ? keys[i].shifted : keys[i].plain);
+        char c = shift ? keys[i].shifted : keys[i].plain;
         e->shift = 0;
+        if(c >= F_FRAC && c <= F_EXP) insert_part(e, c, "");
+        else if(c) insert(e, c);
+        if(c >= F_SIN && c <= F_LN) insert(e, '(');
         return 1;
     }
     return 0;
@@ -223,15 +391,15 @@ int ui_edit_key(ui_edit_t *e, int key)
     }
     if(key == PORT_KEY_DEL)
     {
-        delete(e);
+        if(e->kind == UI_EDIT_NUMBER) delete_part(e);
+        else delete(e);
         return 1;
     }
 
-    if(e->kind == UI_EDIT_INT || e->kind == UI_EDIT_DECIMAL)
+    if(e->kind == UI_EDIT_INT)
     {
         char c = character(e, key);
-        if(!c || !strchr(e->kind == UI_EDIT_INT ? "0123456789+-" :
-            "0123456789+-.e", c)) return 0;
+        if(!c || !strchr("0123456789+-", c)) return 0;
         insert(e, c);
         return 1;
     }
@@ -249,9 +417,26 @@ int ui_edit_key(ui_edit_t *e, int key)
         e->shift = 0;
         return 1;
     }
-    if(e->kind == UI_EDIT_NUMBER && !e->alpha && number_key(e, key)) return 1;
-    if(e->kind == UI_EDIT_NUMBER && key >= PORT_KEY_F1 && key <= PORT_KEY_F6)
-        return e->alpha ? number_key(e, key) : 0;
+    if(e->kind == UI_EDIT_NUMBER)
+    {
+        if(key == PORT_KEY_UP || key == PORT_KEY_DOWN)
+            return move_vertical(e, key);
+        if(e->prefixes && (key == PORT_KEY_F5 || key == PORT_KEY_F6))
+        {
+            e->prefix = (e->prefix + (key == PORT_KEY_F5 ? PREFIXES - 1 : 1))
+                % PREFIXES;
+            e->modified = 1;
+            return 1;
+        }
+        if(key >= PORT_KEY_F1 && key <= PORT_KEY_F6) return 0;
+        /* Too many structures inside of each other would fill the stack */
+        ui_edit_t old = *e;
+        if(!e->alpha && formula_key(e, key))
+        {
+            if(depth(e->text) > FORMULA_DEPTH) *e = old;
+            return 1;
+        }
+    }
     if(key == PORT_KEY_F5)
     {
         e->lower = !e->lower;
@@ -270,19 +455,31 @@ int ui_edit_key(ui_edit_t *e, int key)
     return 1;
 }
 
-void ui_edit_draw(ui_edit_t const *e, int x, int y, int letters)
+#define CAP 13                  /* height of the capital letters */
+#define CURSOR RGB(0, 1, 26)
+
+int ui_edit_height(ui_edit_t const *e)
+{
+    if(e->kind != UI_EDIT_NUMBER) return UI_FIELD;
+    ui_size_t size = ui_formula_size(e->text, 0, NULL);
+    if(size.up <= CAP && size.down <= 3) return UI_FIELD;
+
+    /* 4 pixels on both sides, and 2 for the border. The label, the unit and the
+       formula are on the same line, if that doesn't need much more space. */
+    int least = size.up + size.down + 12;
+    int up = 2 * size.up - CAP, down = 2 * size.down + CAP;
+    int h = (up > down ? up : down) + 12;
+    if(h > least + 8) h = least | 1;
+    return h > UI_FIELD_MAX ? UI_FIELD_MAX : h < UI_FIELD ? UI_FIELD : h;
+}
+
+/* The end of the text that fits, with the cursor */
+static void draw_text(ui_edit_t const *e, int x, int y, int letters)
 {
     char part[64];
     int step = ui_text_width(UI_LARGE, "ab") - ui_text_width(UI_LARGE, "a");
     int before = 0, first = 0, n = 0;
 
-    if(e->kind == UI_EDIT_NUMBER && e->unit[0])
-    {
-        /* The unit is already there, so it doesn't have to be typed */
-        int unit = strlen(e->unit);
-        letters -= unit + 1;
-        ui_text(UI_LARGE, x + step * (letters + 1), y, 0, UI_GRAY, e->unit);
-    }
     /* One place is for the cursor at the end of the text */
     letters--;
     for(int i = 0; i < e->cursor; i++) before += !inside(e->text[i]);
@@ -294,17 +491,68 @@ void ui_edit_draw(ui_edit_t const *e, int x, int y, int letters)
         if(!inside(e->text[i])) part[n++] = e->text[i];
     part[n] = 0;
     ui_text(UI_LARGE, x, y, 0, BLACK, part);
-    x += step * before - 1;
-    ui_box(x - 1, y - 3, x, y + 13, RGB(0, 1, 26));
+    /* Between two letters */
+    x += step * before;
+    ui_box(x - 1, y - 1, x, y + CAP, CURSOR);
 }
 
-static char const *prefix_label(ui_edit_t const *e, int i, char *label)
+void ui_edit_draw(ui_edit_t const *e, int x1, int y1, int x2, int y2)
+{
+    int middle = (y1 + y2 + 1 - CAP) / 2, x = x1 + 4;
+    if(e->kind != UI_EDIT_NUMBER)
+    {
+        draw_text(e, x, middle, (x2 - x1 + 1) / 10);
+        return;
+    }
+
+    /* The unit is already there, so it doesn't have to be typed */
+    ui_area_t area = { x1 + 2, y1 + 1, x2 - 3, y2 - 1 };
+    if(e->unit[0])
+    {
+        area.x2 -= ui_text_width(UI_LARGE, e->unit);
+        ui_text(UI_LARGE, area.x2 + 1, middle, 0, UI_GRAY, e->unit);
+    }
+    if(e->prefix != NO_PREFIX)
+    {
+        char prefix[2] = { prefixes[e->prefix], 0 };
+        area.x2 -= 10;
+        ui_text(UI_LARGE, area.x2 + 1, middle, 0, BLACK, prefix);
+    }
+    if(area.x2 < x2 - 3) area.x2 -= 6;
+
+    ui_cursor_t c;
+    ui_size_t size = ui_formula_size(e->text, e->cursor, &c);
+    int h = size.up + size.down, room = y2 - y1 + 1 - 8, y = middle + CAP;
+    int over = c.x + c.w - (area.x2 + 1 - x);
+    if(over > 0) x -= over;
+    if(h > room)
+    {
+        /* Scroll, with the cursor in the middle if possible */
+        int top = c.y + c.h / 2 + size.up - room / 2;
+        if(top > h - room) top = h - room;
+        if(top < 0) top = 0;
+        y = y1 + 4 + size.up - top;
+    }
+    else if(y - size.up < y1 + 3 || y + size.down > y2 - 2)
+        y = y1 + 4 + (room - h) / 2 + size.up;
+
+    ui_formula_draw(e->text, x, y, BLACK, BLACK, &area);
+    x += c.x;
+    y += c.y;
+    if(y < area.y1) y = area.y1;
+    if(y + c.h - 1 > area.y2) c.h = area.y2 + 1 - y;
+    if(x >= x1 && c.h > 0) ui_box(x, y, x + c.w - 1, y + c.h - 1, CURSOR);
+}
+
+/* What the field gets: nF or uF, for example */
+static char const *prefix_label(ui_edit_t const *e, int i, int arrow, char *label)
 {
     char *s = label;
     i = (i + PREFIXES) % PREFIXES;
+    *s++ = arrow;
     if(prefixes[i] != ' ') *s++ = prefixes[i];
     for(int k = 0; e->unit[k]; k++) *s++ = e->unit[k];
-    if(s == label) *s++ = '1';
+    if(s == label + 1) *s++ = '1';
     *s = 0;
     return label;
 }
@@ -314,22 +562,17 @@ void ui_edit_extras(ui_edit_t const *e)
     static char const labels[][8] = { "A<>a", ">CHAR" };
     char const *fkeys[6] = { 0 };
 
-    if(e->kind == UI_EDIT_INT || e->kind == UI_EDIT_DECIMAL) return;
+    if(e->kind == UI_EDIT_INT) return;
     char smaller[12], larger[12];
     if(e->kind == UI_EDIT_TEXT)
     {
         fkeys[4] = labels[0];
         fkeys[5] = labels[1];
     }
-    else if(has_prefixes(e))
+    else if(e->prefixes)
     {
-        /* What the number gets: nF and uF, for example */
-        int place, now = find_prefix(e, &place);
-        if(now >= 0)
-        {
-            fkeys[0] = prefix_label(e, now - 1, smaller);
-            fkeys[1] = prefix_label(e, now + 1, larger);
-        }
+        fkeys[4] = prefix_label(e, e->prefix - 1, UI_ARROW_DOWN, smaller);
+        fkeys[5] = prefix_label(e, e->prefix + 1, UI_ARROW_UP, larger);
     }
     ui_fkeys(fkeys);
 

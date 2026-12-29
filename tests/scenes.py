@@ -95,8 +95,14 @@ def ohm(keys):
     kui._draw()
     kui.back()
   return draw
-NUMBERS = [ohm(k) for k in ("", "DOWN DOWN F1 UP 2 DOT 2 F2 EXE",
-  "SHIFT SQUARE 2 RIGHTP MUL SHIFT EXP MUL 3 F1", "DOWN EXE", "DOWN 1 LEFTP EXE", "UP UP")]
+FRACTION = "FRAC 1 DOWN 2 SHIFT EXP SHIFT SQUARE 4 DOT 7 EXP 3 RIGHT MUL 1 0 POWER NEG 7"
+NUMBERS = [ohm(k) for k in ("", "DOWN DOWN F1 UP 2 DOT 2 F6 EXE", "DOWN EXE",
+  "DOWN 5 EXP 6", FRACTION, "3 MUL 5 FRAC F6",
+  "LEFTP 1 FRAC 2 RIGHT RIGHTP SQUARE ADD SHIFT SQUARE FRAC 3 SQUARE ADD 4 SQUARE DOWN 1 0 POWER NEG 6",
+  "DOWN 1 FRAC 1 FRAC 4 7 RIGHT ADD FRAC 1 DOWN 1 0 0 SQUARE", "DOWN DOWN 2 DOT 5 EXP 1 6 EXE",
+  "DOWN DOWN 4 EXP NEG 2 1 EXE UP", "UP UP UP 5 SHIFT XOT 3 0 DIV 2 SUB SIN 3 0 RIGHTP SHIFT TAN 2",
+  "UP UP UP " + FRACTION, "1 ADD " + "2 ADD 3 MUL " * 9 + "LEFT " * 4, "1 " + "FRAC 1 ADD 2 " * 6,
+  "1 " + "FRAC 1 ADD 2 " * 6 + "UP " * 5, "SHIFT SQUARE EXE", "DOWN 1 LEFTP EXE", "UP UP")]
 
 def pick(items, keys):
   def draw():
@@ -128,6 +134,8 @@ WINDOWS = [window(f, k) for f, k in ((lambda: kui.message("Short"), ""),
   (lambda: kui.confirm("Delete this?\nItem 3"), ""),
   (lambda: kui.ask("Name?"), "LOG F5 LOG"), (lambda: kui.ask("How many?", int, 12), "3"),
   (lambda: kui.ask("Value?", float), "NEG NEG EXE"),
+  (lambda: kui.ask("Resistance?", kui.number("ohm"), 4700), "MUL 2"),
+  (lambda: kui.ask("Value?", float), FRACTION),
   (lambda: kui.ask("Name?", str, "x" * 60), "F6 DOWN"))]
 
 # Graphs

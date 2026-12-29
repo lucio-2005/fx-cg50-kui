@@ -30,6 +30,10 @@ options=(VARIANT_DIR="$PWD/tests/pc/variant" USER_C_MODULES="$PWD/tests/pc/modul
     make -C "$source/ports/unix" -j"$(nproc)" "${options[@]}"; } >"$build/log" 2>&1 ||
     { tail -n 40 "$build/log"; exit 1; }
 
+gcc -std=gnu11 -g -Wall -Wextra -Werror -fsanitize=address,undefined -I. -o "$build/formula" \
+    tests/pc/formula.c core/formula.c core/ui.c core/draw.c
+"$build/formula"
+
 args=("$@")
 if [ "${1:-}" = expected ]; then
     args+=("$PWD/tests/expected.py")

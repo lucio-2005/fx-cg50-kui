@@ -44,9 +44,11 @@ kui.back()
 kui.smith("SPEED", scenes.LINE, scenes.FREQUENCIES)
 smith = measure(lambda: graph(KEY_F2))
 kui.back()
-t = time.monotonic()
-for i in range(20): kui.show()
-showing = (time.monotonic() - t) / 20
+# A key in a formula with a fraction and a root
+kui.form("SPEED", (("Value", "v", kui.number("ohm")),), {"v": 1.0})
+scenes.press(scenes.FRACTION)
+typing = measure(lambda: scenes.press("1") or graph(KEY_LEFT))
+kui.back()
 
 # Timer: 10 times, every 50 ms
 ticks = []
@@ -96,8 +98,8 @@ kui.status(("Test",))
 kui.line(0, "Screens     :%d of %d right" % (len(EXPECTED) - len(wrong), len(EXPECTED)))
 kui.line(1, "Memory      :%d kB, %d lost" % (used // 1024, max(lost, 0)))
 kui.line(2, "Loading     :%d ms, saving %d ms" % (load * 1000, saving * 1000))
-kui.line(3, "Drawing     :%d, form %d, show %d ms" % (drawing * 1000, form * 1000,
-  showing * 1000))
+kui.line(3, "Drawing     :%d, form %d, typing %d ms" % (drawing * 1000, form * 1000,
+  typing * 1000))
 kui.line(4, "Graph       :%d, move %d, smith %d ms" % (curves * 1000,
   cursor * 1000, smith * 1000))
 kui.line(5, "Timer       :%d, stack %d, sum %d ms" % (timer * 1000,
