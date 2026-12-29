@@ -15,6 +15,7 @@ PICTURES = {
     "smith": "3 DOWN DOWN 1 2 0 EXE DOWN DOWN DOWN EXE" + " LEFT" * 20,
     "formulas": "6",
     "matrix": "XOT EXE DOWN DOWN F4 DOWN",
+    "circuit": "5 RIGHT",
     "table": "XOT DOWN EXE RIGHT",
 }
 out = os.path.join(ROOT, "docs", "pictures")

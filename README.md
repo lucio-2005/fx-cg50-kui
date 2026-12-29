@@ -1,15 +1,15 @@
 # kui
 
-An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made with it look like CASIO's own: menus with icons, forms, lists, tables, windows and graphs. You type fractions, roots and powers as they look on paper, and it draws formulas written in LaTeX.
+An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made with it look like CASIO's own: menus with icons, forms, lists, tables, windows and graphs. It also draws circuits and calculates with matrices. You type fractions, roots and powers as they look on paper, and it draws formulas written in LaTeX.
 
 | | |
 |:-:|:-:|
 | ![Menu with coloured icons](docs/pictures/menu.png) | ![Field with a fraction and a root that are being typed](docs/pictures/typing.png) |
 | ![Form that calculates an inductance from the other values](docs/pictures/form.png) | ![List with a formula under it](docs/pictures/formulas.png) |
 | ![Graph of the gain and phase of a filter](docs/pictures/graph.png) | ![Smith chart of a transmission line](docs/pictures/smith.png) |
-| ![Table of parts, with a type for each column](docs/pictures/table.png) | ![List of physical constants](docs/pictures/constants.png) |
+| ![Two matrices, and their result drawn under them](docs/pictures/matrix.png) | ![Circuit where a part is selected to change its value](docs/pictures/circuit.png) |
 
-**This is an early version.** Circuits and the rest of [the plan](PLAN.md) aren't there yet, and the functions may change.
+**This is an early version.** Some parts haven't been tried on a calculator yet, as noted in [the plan](PLAN.md), and the functions may change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
@@ -50,12 +50,12 @@ The example is a demo of what kui can do, in the form of an app for electronics.
 | [Solver](examples/tbox/solver.py) | Finds any value of an equation | F1 to find a value, formulas |
 | [Line](examples/tbox/line.py) | Transmission line with a load | Complex numbers, Smith chart |
 | [Antenna](examples/tbox/antenna.py) | Dipoles of any length | Polar graph of a function |
-| [Circuit](examples/tbox/circuit.py) | Simulates an RLC circuit. It needs [`spice.mpy`](https://github.com/lucio-2005/fx-cg50-spice) | Work that EXIT can cancel |
+| [Circuit](examples/tbox/circuit.py) | An RLC circuit whose values can be changed. The simulation needs [`spice.mpy`](https://github.com/lucio-2005/fx-cg50-spice) | Drawings of circuits, work that EXIT can cancel |
 | [Formulas](examples/tbox/formulas.py) | A sheet of formulas, and a quiz about them | LaTeX, a screen of your own |
 | [Stopwatch](examples/tbox/timer.py) | Time and laps | A screen that changes by itself |
 | [Sketch](examples/tbox/sketch.py) | Draws with the arrows | Free drawing, choosing and saving files |
 | [Notes](examples/tbox/notes.py) | Your notes and the results of the other tools | Lists and questions |
-| [Matrix](examples/tbox/matrix.py) | Operations with two matrices, and a list of parts | Matrices in a form, tables, CSV files |
+| [Matrix](examples/tbox/matrix.py) | Operations with two matrices, and a list of parts | Matrices that open in an editor, tables, CSV files |
 | [Set up](examples/tbox/setup.py) | Digits, complex numbers and more | Every type of field |
 
 [`toolbox.py`](examples/toolbox.py) is the menu, and [`shared.py`](examples/tbox/shared.py) has what the tools have in common.
@@ -80,9 +80,10 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 
 | File | |
 |-|-|
-| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c), [`eng.c`](eng.c), [`table.c`](table.c), [`matmath.c`](matmath.c) | The functions for Python |
+| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c), [`eng.c`](eng.c), [`table.c`](table.c), [`matmath.c`](matmath.c), [`schema.c`](schema.c) | The functions for Python |
 | [`core`](core) | The interface: theme, fonts and drawing |
 | [`plot`](plot) | Graphs |
+| [`circuit`](circuit) | Circuits |
 | [`tex`](tex) | Formulas |
 | [`port`](port) | Connection to the calculator, or to a computer for tests |
 | [`examples`](examples) | The toolbox |

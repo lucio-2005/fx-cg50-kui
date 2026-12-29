@@ -219,12 +219,15 @@ clear message.
 
 ## Stage 5: circuit
 
+Written and tested on a computer, not yet on the calculator.
+
 Target: about 15 kB.
 
 - [ ] Parts: R, L, C, sources, diode, LED, BJT, MOSFET, op-amp, switch,
       transformer, ground
 - [ ] 16-pixel grid (24x10 cells), rotation, wires, junction dots, labels
 - [ ] Short text description, one line per part, from code or a file
+- [ ] A screen where parts can be chosen and their values changed
 
 **Demo:** the hand-drawn circuits of `examples/spice_lab.py`.
 
@@ -262,7 +265,7 @@ with no interface, so the app goes in that repository's `examples` folder.
 | ---- | ---- |
 | Python heap in PythonExtra+ | 3.3 MB |
 | Left for Python when SPICE is running with its default setting | About 1.4 MB |
-| `kui.mpy`, finished | 150 kB at most |
+| `kui.mpy`, finished | About 160 kB |
 | C stack | 16 kB |
 
 ## Risks
@@ -288,4 +291,5 @@ with no interface, so the app goes in that repository's `examples` folder.
 
 ## Still to settle
 
-- [ ] **Before stage 5:** is drawing circuits from code enough at first?
+- [x] **Before stage 5:** is drawing circuits from code enough at first? Yes, and
+      an editor can come later

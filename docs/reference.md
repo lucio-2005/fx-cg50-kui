@@ -2,7 +2,7 @@
 
 All the functions, by topic. To learn kui step by step, see [Making an app with kui](manual.md).
 
-[Screens](#screens) · [Forms](#forms) · [Numbers and formulas](#numbers-and-formulas) · [Lists](#lists) · [Tables](#tables) · [Matrices](#matrices) · [Windows](#windows) · [Graphs](#graphs) · [Smith charts and polar graphs](#smith-charts-and-polar-graphs) · [Files](#files) · [Drawing](#drawing) · [Without screens](#without-screens)
+[Screens](#screens) · [Forms](#forms) · [Numbers and formulas](#numbers-and-formulas) · [Lists](#lists) · [Tables](#tables) · [Matrices](#matrices) · [Circuits](#circuits) · [Windows](#windows) · [Graphs](#graphs) · [Smith charts and polar graphs](#smith-charts-and-polar-graphs) · [Files](#files) · [Drawing](#drawing) · [Without screens](#without-screens)
 
 ## Screens
 
@@ -163,6 +163,61 @@ A result can be a matrix too. It's `-` when it can't be calculated.
 x = kui.mat_solve([[2, 1], [1, -3]], [5, -8])       # [1.0, 3.0]
 kui.formula(10, 40, "x=" + kui.mat_latex(x))
 ```
+
+This solves two equations, 2x₁ + x₂ = 5 and x₁ − 3x₂ = −8. `a` has the numbers in front of the unknowns, and `b` the ones after the `=`. The result has one value for each unknown: x₁ = 1 and x₂ = 3. In the toolbox, this is the operation `Ax=B`.
+
+## Circuits
+
+![Circuit where a part is selected to change its value](pictures/circuit.png)
+
+```python
+CIRCUIT = """
+V1 1,1 down pulse 5V
+wire 1,1 2,1
+R1 2,1 right 100
+wire 4,1 6,1
+C1 6,1 down 1uF
+wire 1,3 6,3
+gnd 3,3
+"""
+kui.circuit(10, 40, CIRCUIT)
+kui.schematic("RC CIRCUIT", CIRCUIT, {"R1": 100, "C1": 1e-6})
+```
+
+`kui.circuit(x, y, text, color=0, align=0)` draws a circuit and returns its width and height. `align` is 0 for left, 1 for center and 2 for right.
+
+`kui.schematic(title, circuit, values=None, changed=None, fkeys=())` opens a screen with it. The parts with their name in the dictionary `values` can be chosen with the arrows and changed with EXE. Then `changed(name)` is called. If nothing can be changed, the arrows move a circuit that's larger than the screen.
+
+Each line has a part: `name x,y direction options value`. Positions are on a grid of 16 pixels, and most parts are 2 squares long. The direction is `right`, `down`, `left` or `up`, and the first letter of the name says which part it is:
+
+| Name | Part | Options | Ends, for `right` |
+|-|-|-|-|
+| `R1` | Resistor | `box`, `var` | 0,0 and 2,0 |
+| `L1` | Inductor | `core` | 0,0 and 2,0 |
+| `C1` | Capacitor | `polar`, with + at the start | 0,0 and 2,0 |
+| `V1` | Voltage source, with + at the start | `ac`, `pulse`, `battery` | 0,0 and 2,0 |
+| `I1` | Current source | `ac` | 0,0 and 2,0 |
+| `D1` | Diode | `led`, `zener` | 0,0 and 2,0 |
+| `S1` | Switch | `closed` | 0,0 and 2,0 |
+| `Q1` | Transistor | `pnp` | base 0,0, collector 1,-1, emitter 1,1. In `pnp`, collector and emitter are exchanged |
+| `M1` | MOSFET | `pmos` | gate 0,0, drain 2,-1, source 2,1. In `pmos`, drain and source are exchanged |
+| `U1` | Operational amplifier | | - 0,0, + 0,2, output 3,1 |
+| `T1` | Transformer | | 0,0 and 0,2, 3,0 and 3,2 |
+
+`flip` mirrors a part, for example to have the + of an amplifier over the -. The value is the rest of the line, up to 15 letters.
+
+| Line | |
+|-|-|
+| `wire 1,1 4,1 4,3` | Lines from place to place |
+| `gnd 3,3` | Ground |
+| `vcc 3,1 12V` | Supply |
+| `node 7,1 out` | A circle with a name |
+| `text 2,2 Hello` | Text |
+| `# ...` | A comment |
+
+Points where 3 or more lines meet get a dot, and wires that only cross don't. Names and values are placed where they don't cover anything, if there's enough space. A mistake raises `ValueError` with its line. A circuit can have up to 64 parts and 128 lines between two places.
+
+See [`circuit.py`](../examples/tbox/circuit.py).
 
 ## Windows
 
