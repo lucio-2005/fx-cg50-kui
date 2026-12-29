@@ -1,6 +1,6 @@
-# Flashcards from a text file. Copy this file, cards.txt and kui.mpy to the
-# calculator, then open this one. Each line of the file is "question :: answer",
-# and a side that starts with $ is a formula.
+# Flashcards from a text file, such as cards.txt. Each line of the file is
+# "question :: answer", and a side that starts with $ is a formula.
+# F1 or EXE: show, or you knew it   F2: ask it again later   EXIT: back
 import kui
 from gint import *
 import random

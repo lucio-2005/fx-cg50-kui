@@ -1,5 +1,5 @@
-# Draw with the arrows, and save and open drawings. Copy this file and kui.mpy to
-# the calculator, then open this one. Arrows: move   EXE: paint   EXIT: quit
+# Draw with the arrows, and save and open drawings.
+# Arrows: move   EXE: paint   DEL: erase   EXIT: quit
 import kui
 from gint import *
 
@@ -54,7 +54,7 @@ def save_picture():
     kui.message("Saved as\n" + path)
 
 def set_up():
-  kui.form("SET UP", (("Colour", "color", [n for n, _ in COLORS]),
+  kui.form("SET UP", (("Color", "color", [n for n, _ in COLORS]),
     ("Grid", "grid", bool)), settings)
 
 kui.screen(draw, key, (("OPEN", open_picture), ("SAVE", save_picture),

@@ -1,4 +1,4 @@
-# Graphs. Copy this file and kui.mpy to the calculator, then open this one.
+# Graphs of functions and values.
 # Left and right: cursor   up and down: other curve   + and -: zoom   F1: move
 import kui
 import math

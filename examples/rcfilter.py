@@ -1,6 +1,6 @@
-# RC low-pass filter. Copy this file and kui.mpy to the calculator, then open
-# this one. Type numbers or formulas with the calculator's keys, and change the
-# prefix with F5 and F6. Before typing, F1 marks the value that you want to find.
+# RC low-pass filter, with units, results and a graph.
+# Type numbers or formulas with the calculator's keys, and change the prefix with
+# F5 and F6. Before typing, F1 marks the value that you want to find.
 import kui
 import math
 from array import array

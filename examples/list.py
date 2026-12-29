@@ -1,5 +1,5 @@
-# Lists, questions and progress. Copy this file and kui.mpy to the calculator,
-# then open this one. Up and down: move   left and right: page   EXIT: back
+# Lists, questions, messages and progress.
+# Up and down: move   left and right: page   EXE: choose   EXIT: back
 import kui
 import time
 

@@ -17,8 +17,7 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   for draw in scenes.SCENES:
     draw()
     kui.show()
-  kui_pc.keys = [KEY_1, KEY_DOWN, KEY_F2, KEY_DOWN, KEY_EXIT, KEY_LEFT, KEY_EXE,
-    KEY_F1, 0, 0, KEY_F1, KEY_EXIT, KEY_EXIT]
+  kui_pc.keys = [KEY_1, KEY_DOWN, KEY_EXIT, KEY_2, KEY_EXIT, KEY_3, KEY_EXIT, KEY_4, KEY_EXIT, KEY_EXIT]
   import first
   kui_pc.keys = [KEY_EXE, KEY_DEL, KEY_F6, KEY_EXE, KEY_EXE, KEY_UP, KEY_UP, KEY_EXE,
     KEY_EXIT, KEY_EXIT]
@@ -26,6 +25,14 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   kui_pc.keys = [KEY_EXE, KEY_F1, KEY_1, KEY_EXE, KEY_F2, KEY_F1, KEY_EXIT, KEY_DOWN,
     KEY_DOWN, KEY_EXE] + [0] * 60 + [KEY_EXIT, KEY_EXIT, KEY_EXIT]
   import list as example
+  kui_pc.keys = [KEY_DOWN, KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_EXIT]
+  import formulas
+  kui_pc.keys = [KEY_F1] + [0] * 9 + [KEY_F2, 0, KEY_F6, KEY_EXIT, KEY_F1, KEY_EXIT]
+  import timer
+  kui_pc.keys = []
+  for i in range(6): kui_pc.keys += [KEY_EXE, KEY_F6, KEY_EXIT, KEY_EXIT, KEY_DOWN]
+  kui_pc.keys += [KEY_EXIT]
+  import solver
   kui_pc.keys = [KEY_EXE, KEY_RIGHT, KEY_EXE, KEY_F3, KEY_F4, KEY_EXIT, KEY_DOWN, KEY_EXE,
     KEY_F2, KEY_LOG, KEY_EXIT, KEY_F1, KEY_EXIT, KEY_EXIT, KEY_F1]
   import sketch
@@ -473,7 +480,7 @@ class Plot(dict):
   xlog = False
 class spice:
   def run(text, progress):
-    assert "l1 a out 10m" in text
+    assert "l1 a out 0.01\n" in text and "c1 out 0 1e-06\n" in text
     for i in range(3): progress(i, "Transient")
     if spice.fails: raise RuntimeError("no convergence")
     x = [i + 1 for i in range(9)]
@@ -1126,15 +1133,47 @@ for i in range(100):
   except KeyboardInterrupt: pass
   while kui._blocks(): kui.back()
 
+# The other examples: every screen, and then random keys
+def example(name, keys):
+  sys.modules.pop(name, None)
+  kui_pc.keys = keys
+  __import__(name)
+  return sys.modules[name]
+errors = kui._errors()
+for name, keys in (("first", [KEY_1, KEY_EXIT, KEY_2, KEY_EXIT, KEY_3, KEY_LEFT, KEY_EXIT, KEY_4, KEY_EXIT, KEY_EXIT]),
+    ("formulas", [KEY_DOWN, KEY_F2] * 20 + [KEY_LEFT, KEY_UP, KEY_F1, KEY_RIGHT, KEY_EXIT]),
+    ("timer", [KEY_F1] + [0] * 20 + [KEY_F2] * 6 + [KEY_F6, KEY_EXIT, KEY_F1, KEY_F2, KEY_F3, KEY_F1, KEY_F3, KEY_EXIT])):
+  example(name, keys)
+  assert kui_pc.keys == [] and kui._blocks() == 0 and kui._errors() == errors, name
+solver = example("solver", [KEY_EXE, KEY_F6, KEY_EXIT, KEY_EXIT, KEY_DOWN] * 6 + [KEY_EXIT])
+assert kui_pc.keys == [] and kui._errors() == errors
+# Each value is the one that the others give, also at the start
+for name, _, items in solver.EQUATIONS:
+  v = {key: start for key, _, _, start, _ in items}
+  for i in range(20):
+    for key, _, _, start, function in items:
+      r = function(v)
+      assert abs(r - v[key]) <= (1e-5 if i == 0 else 1e-9) * abs(r), (name, key, r, v[key])
+    for key, _, _, start, _ in items: v[key] = start * random.uniform(.1, 10)
+    v[items[-1][0]] = items[-1][4](v)
+for name in ("formulas", "timer", "solver"):
+  for i in range(40):
+    keys = [random.choice(ALL + [0, 0, 0, KEY_EXE, KEY_DOWN, KEY_F1, KEY_F2]) for _ in range(200)] + [None]
+    try: example(name, keys)
+    except KeyboardInterrupt: pass
+    while kui._blocks(): kui.back()
+assert kui._errors() == errors
+print("examples ok")
+
 # The programs in the README and the manual
 def programs(path):
   with open(path) as f: return [p.split("```")[0] for p in f.read().split("```python\n")[1:]]
 manual = programs(EXAMPLES + "../docs/manual.md")
 readme = programs(EXAMPLES + "../README.md")
 for code, keys, shown_errors in (
-    (readme[0], [KEY_1, KEY_F6, KEY_EXIT], 0),
+    (readme[0], [KEY_1, KEY_F6, KEY_EXE, KEY_EXIT], 0),
     (manual[0], [KEY_UP, KEY_EXIT], 0),
-    (manual[1], [KEY_UP, KEY_EXE, KEY_EXIT, KEY_UP, KEY_0, KEY_EXE, KEY_EXE, KEY_EXIT, KEY_EXIT], 1),
+    (manual[1], [KEY_UP, KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_UP, KEY_UP, KEY_2, KEY_F6, KEY_EXE, KEY_EXIT], 0),
     (manual[2], [KEY_F1, KEY_5, KEY_EXE, KEY_2, KEY_EXE, KEY_F1, KEY_5, KEY_EXE, KEY_0, KEY_EXE,
       KEY_EXIT, KEY_F2, KEY_F1, KEY_EXIT], 0)):
   errors = kui._errors()
