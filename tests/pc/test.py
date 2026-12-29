@@ -1,7 +1,7 @@
 # Tests on a computer: see run.sh
 import gc, sys, random
 import kui_pc
-import kui, scenes
+import kui, scenes, toolbox_test as toolbox
 from gint import *
 
 if len(sys.argv) > 2 and sys.argv[1] == "expected":
@@ -17,43 +17,15 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   for draw in scenes.SCENES:
     draw()
     kui.show()
-  kui_pc.keys = [KEY_1, KEY_DOWN, KEY_EXIT, KEY_2, KEY_EXIT, KEY_3, KEY_EXIT, KEY_4, KEY_EXIT, KEY_EXIT]
-  import first
-  kui_pc.keys = [KEY_EXE, KEY_DEL, KEY_F6, KEY_EXE, KEY_EXE, KEY_UP, KEY_UP, KEY_EXE,
-    KEY_EXIT, KEY_EXIT]
-  import form
-  kui_pc.keys = [KEY_EXE, KEY_F1, KEY_1, KEY_EXE, KEY_F2, KEY_F1, KEY_EXIT, KEY_DOWN,
-    KEY_DOWN, KEY_EXE] + [0] * 60 + [KEY_EXIT, KEY_EXIT, KEY_EXIT]
-  import list as example
-  kui_pc.keys = [KEY_DOWN, KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_EXIT]
-  import formulas
-  kui_pc.keys = [KEY_F1] + [0] * 9 + [KEY_F2, 0, KEY_F6, KEY_EXIT, KEY_F1, KEY_EXIT]
-  import timer
-  kui_pc.keys = []
-  for i in range(6): kui_pc.keys += [KEY_EXE, KEY_F6, KEY_EXIT, KEY_EXIT, KEY_DOWN]
-  kui_pc.keys += [KEY_EXIT]
-  import solver
-  kui_pc.keys = [KEY_EXE, KEY_RIGHT, KEY_EXE, KEY_F3, KEY_F4, KEY_EXIT, KEY_DOWN, KEY_EXE,
-    KEY_F2, KEY_LOG, KEY_EXIT, KEY_F1, KEY_EXIT, KEY_EXIT, KEY_F1]
-  import sketch
-  kui_pc.keys = [KEY_EXE, KEY_DOWN, KEY_EXE] + [KEY_EXE] * 12 + [KEY_EXIT, KEY_EXIT]
-  import flash
   def broken(): return [1][len(PAGES) + 9] / 0
   PAGES = ()
   kui_pc.keys = [KEY_EXE, KEY_EXIT, KEY_EXIT]
   kui.pick("LIST", ["Broken"], lambda i: broken())
   kui.run()
-  kui_pc.keys = []
-  for i in range(5): kui_pc.keys += [KEY_EXE, KEY_EXIT, KEY_DOWN]
-  kui_pc.keys += [KEY_EXIT]
-  import plots
-  kui_pc.keys = []
-  for i in range(4): kui_pc.keys += [KEY_EXE, KEY_EXIT, KEY_DOWN]
-  kui_pc.keys += [KEY_EXIT]
-  import charts
-  kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_DOT, KEY_2, KEY_F5, KEY_F5, KEY_F5, KEY_EXE, KEY_EXIT]
-  import rcfilter
-  kui.delete(sketch.__file__.replace("sketch.py", "sketch.set"))
+  for keys in toolbox.TOOLS:
+    kui_pc.keys = toolbox.codes(keys)
+    toolbox.open()
+  toolbox.clean()
   sys.exit()
 
 from expected import EXPECTED
@@ -76,29 +48,21 @@ for i in range(20000):
 assert kui._blocks() == 0
 print("random formulas ok")
 
-# Opening the example, like on the calculator, shows its menu and waits for keys
-def open_example(keys):
-  sys.modules.pop("first", None)
-  kui_pc.keys = keys
-  import first
-  return first
-first = open_example([KEY_1, KEY_EXIT, KEY_EXIT])
-assert kui_pc.keys == [], "the example didn't start"
+# The toolbox opens like on the calculator: it shows its menu and waits for keys
+toolbox.clean()
+toolbox.run("1 EXIT EXIT")
 print("example ok")
 
-# The example, with random keys. None is AC/ON.
+# With random keys. None is AC/ON.
 KEYS = (KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_EXE, KEY_F1, KEY_F2, KEY_F6,
-  KEY_1, KEY_2, KEY_3, KEY_EXIT, 0x31, 0x41, 0, 0, 0, -1)
+  KEY_1, KEY_2, KEY_3, KEY_6, KEY_7, KEY_9, KEY_EXIT, 0x31, 0x41, 0, 0, 0, -1)
 presses = 0
 while presses < 100000:
   # It ends with EXIT, or with AC/ON in the middle of something
   keys = [random.choice(KEYS) for _ in range(random.randrange(1000))] + [None]
   n = len(keys)
-  try: open_example(keys)
-  except KeyboardInterrupt: pass
+  toolbox.random_keys(keys)
   presses += n - len(kui_pc.keys)
-  while kui._blocks(): kui.back()
-assert kui._errors() == 0
 print("random keys ok")
 
 # Screens on top of each other
@@ -344,16 +308,6 @@ for i in range(150):
     if j % 5 == 0: kui._draw()
   while kui._blocks(): kui.back()
 gc.threshold(20000)
-sys.modules.pop("form", None)
-kui_pc.keys = [KEY_UP, KEY_EXE, KEY_EXIT, KEY_EXIT]
-import form
-assert kui_pc.keys == []
-for i in range(100):
-  kui_pc.keys = [random.choice(ALL) for _ in range(300)] + [None]
-  sys.modules.pop("form", None)
-  try: import form
-  except KeyboardInterrupt: pass
-  while kui._blocks(): kui.back()
 print("forms ok")
 errors = kui._errors()
 
@@ -463,19 +417,11 @@ for p in (-1, 1000, 0): kui.progress(p)
 kui.progress(5, "x" * 300)
 assert not issubclass(kui.Cancel, KeyboardInterrupt)
 
-# Random keys on the example, and in random windows
-for i in range(100):
-  kui_pc.keys = [random.choice(ALL + [KEY_EXIT, KEY_EXE, KEY_F1, KEY_DOWN]) for _ in range(500)] + [None]
-  gc.threshold(500 if i % 2 else 20000)
-  sys.modules.pop("list", None)
-  try: import list as example
-  except (KeyboardInterrupt, IndexError): pass
-  while kui._blocks(): kui.back()
 gc.threshold(20000)
 
 assert kui._errors() == errors
 
-# The example with SPICE: a run and its graphs, cancelling, and a mistake
+# The toolbox with SPICE: a run and its graphs, cancelling, and a mistake
 class Plot(dict):
   xlog = False
 class spice:
@@ -489,16 +435,12 @@ class spice:
       {"frequency": x, "vdb(out)": x, "vp(out)": x})
     tr.sweep, ac.sweep, ac.xlog = "time", "frequency", True
     return ac, tr
+toolbox.run("5 UP EXE EXIT EXIT EXIT")   # a message, without it
 sys.modules["spice"] = spice
-start = [KEY_UP, KEY_EXE]
-graphs = [KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_DOWN, KEY_EXE, KEY_ADD, KEY_EXIT, KEY_EXIT]
-for spice.fails, keys, shown_errors in ((0, [0, 0, 0] + graphs, 0), (0, [KEY_EXIT], 0), (1, [0, 0, 0, KEY_EXE], 1)):
-  errors = kui._errors()
-  kui_pc.keys = start + keys + [KEY_EXIT]
-  sys.modules.pop("kuispice", None)
-  import kuispice
-  assert kui_pc.keys == [] and kui._blocks() == 0
-  assert kui._errors() - errors == shown_errors
+graphs = " EXE LEFT EXIT DOWN EXE ADD EXIT EXIT"
+for spice.fails, keys, shown_errors in ((0, "NO NO NO" + graphs, 0), (0, "EXIT", 0), (1, "NO NO NO EXE", 1)):
+  toolbox.run("5 UP EXE " + keys + " EXIT EXIT", shown_errors)
+del sys.modules["spice"]
 print("lists and windows ok")
 
 # An error in a program: the message has its file and line
@@ -640,20 +582,6 @@ for f in (lambda: kui.plot("x", None, [("a", ["b"])]), lambda: kui.plot(1, None,
   raises(f, TypeError)
 assert kui._blocks() == 0
 
-# Every graph of the example, and then random keys
-errors = kui._errors()
-kui_pc.keys = [KEY_EXE, KEY_ADD, KEY_LEFT, KEY_EXIT, KEY_DOWN] * 5 + [KEY_EXIT]
-import plots
-assert kui_pc.keys == [] and kui._errors() == errors, "an example has an error"
-for i in range(60):
-  kui_pc.keys = [random.choice(ALL + [KEY_EXIT, KEY_EXE, KEY_DOWN, KEY_ADD, KEY_F1]) for _ in range(200)] + [None]
-  gc.threshold(2000 if i % 4 == 0 else 50000)
-  sys.modules.pop("plots", None)
-  try: import plots
-  except KeyboardInterrupt: pass
-  while kui._blocks(): kui.back()
-gc.threshold(20000)
-assert kui._errors() == errors
 
 # Smith chart: known impedances are on the right pixels. The center is at (98, 110)
 # and the radius is 71 pixels.
@@ -719,19 +647,6 @@ for f in (lambda: kui.smith("x", 5), lambda: kui.smith("x", [("a", ["b"])]), lam
     lambda: kui.smith(), lambda: kui.polar("x", [("a", 1)], foo=1), lambda: kui.plot(*([1] * 30))):
   raises(f, TypeError)
 assert kui._blocks() == 0
-errors = kui._errors()
-kui_pc.keys = ([KEY_EXE, KEY_ADD, KEY_RIGHT, KEY_EXIT, KEY_DOWN, KEY_EXE, KEY_UP, KEY_EXE, KEY_F3, KEY_LEFT, KEY_EXIT, KEY_EXIT]
-  + [KEY_DOWN, KEY_EXE, KEY_DOWN, KEY_EXIT] * 2 + [KEY_EXIT])
-import charts
-assert kui_pc.keys == [] and kui._errors() == errors, (kui_pc.keys, kui._errors())
-for i in range(40):
-  kui_pc.keys = [random.choice(ALL + [KEY_EXE, KEY_DOWN, KEY_ADD, KEY_F1, KEY_F3]) for _ in range(150)] + [None]
-  gc.threshold(2000 if i % 4 == 0 else 50000)
-  sys.modules.pop("charts", None)
-  try: import charts
-  except KeyboardInterrupt: pass
-  while kui._blocks(): kui.back()
-gc.threshold(20000)
 print("graphs ok")
 
 # Numbers with prefixes and calculations
@@ -964,20 +879,6 @@ kui.form("O", [("a", "a", int)], {}, find=ends)
 scenes.press("F1")
 assert kui._blocks() == 0
 raises(lambda: kui.ask("x", kui.back), TypeError)
-errors = kui._errors()
-kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_F5, KEY_F5, KEY_F5, KEY_EXE, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_EXIT]
-import rcfilter
-assert kui_pc.keys == [] and kui._blocks() == 0 and kui._errors() == errors
-v = rcfilter.values
-assert v["c"] == 2e-9 and abs(v["r"] * 2 * math.pi * v["f"] * v["c"] - 1) < 1e-12
-for i in range(40):
-  kui_pc.keys = [random.choice(ALL + [KEY_EXE, KEY_DOWN, KEY_F1, KEY_1]) for _ in range(200)] + [None]
-  gc.threshold(2000 if i % 4 == 0 else 50000)
-  sys.modules.pop("rcfilter", None)
-  try: import rcfilter
-  except KeyboardInterrupt: pass
-  while kui._blocks(): kui.back()
-gc.threshold(20000)
 print("numbers ok")
 
 # Values that are kept in files
@@ -1097,58 +998,43 @@ for file, folder in (("build/x.py", "/build/"), ("/x.py", "/"), ("x.py", "/"), (
   assert answer([KEY_EXE], lambda: prog.new("n")) == folder + "n.txt", file
 kui.delete(FOLDER + "sub/prog.py")
 
-# The example: paint, save, clear, open, set up, and the settings are kept
+# Sketch: paint, save, clear, open, change the color, and the settings are kept
 EXAMPLES = os.getcwd() + "/examples/"
-def sketch(keys):
-  sys.modules.pop("sketch", None)
-  kui_pc.keys = keys
-  import sketch
-  assert kui_pc.keys == [] and kui._blocks() == 0, kui_pc.keys
-  return sketch
-s = sketch([KEY_EXE, KEY_RIGHT, KEY_EXE, KEY_F2, KEY_LOG, KEY_EXE, KEY_EXIT, KEY_F4, KEY_F3,
-  KEY_F3, KEY_EXIT, KEY_EXE, KEY_EXIT, KEY_F6, KEY_EXIT, KEY_F1])
-assert s.picture == {(6, 5): 2} and kui.load(EXAMPLES + "B.pic") == {(5, 5): 0, (6, 5): 0}
-assert sketch([KEY_EXIT]).settings["color"] == "Green"
-# AC/ON also keeps them, and nothing is written without changes
-raises(lambda: sketch([KEY_F3, KEY_F2, None]), KeyboardInterrupt)
+toolbox.clean()
+toolbox.run("8 EXE RIGHT EXE F2 LOG EXE EXIT F4 F1 F1 DOWN EXE F3 DOWN DOWN EXE EXE EXIT EXIT")
+assert toolbox.module("sketch").picture == {(5, 5): 0, (6, 5): 2} and kui.load(EXAMPLES + "tbox/B.pic") == {(5, 5): 0, (6, 5): 0}
+toolbox.clean()
+toolbox.run("A EXE LOG EXE 9 9 EXE F2 DOWN 7 5 EXE F2 EXIT 9 F1 1 EXE EXIT EXIT")
+saved = {"settings": {"name": "B", "digits": 8, "complex": "Angle", "z0": 75.0, "grid": False}, "notes": ["U"]}
+assert kui.load(EXAMPLES + "toolbox.set") == saved, kui.load(EXAMPLES + "toolbox.set")
+toolbox.run("9 EXE EXIT F2 2 EXE F3 F1 EXIT A UP EXE F1 EXIT EXIT")
+assert toolbox.module("shared").state() == {"settings": toolbox.module("shared").DEFAULTS, "notes": []}
+# AC/ON also keeps them, and damaged files are ignored
+raises(lambda: toolbox.run("9 F1 5 EXE", 0, [None]), KeyboardInterrupt)
 while kui._blocks(): kui.back()
-assert kui.load(EXAMPLES + "sketch.set")["color"] == "Red"
-kui.save(EXAMPLES + "sketch.set", {"color": "Red", "grid": True, "x": 1})
-kui.delete(EXAMPLES + "sketch.set")
-kui.delete(EXAMPLES + "B.pic")
+assert kui.load(EXAMPLES + "toolbox.set")["notes"] == ["Q"]
+kui.save(EXAMPLES + "toolbox.set", 5)
+toolbox.run("EXIT")
+toolbox.clean()
 print("files ok")
 
-# The flashcards: 8 cards, one of them not known the first time
-def flash(keys):
-  sys.modules.pop("flash", None)
-  kui_pc.keys = keys
-  import flash
-choose = [KEY_EXE, KEY_DOWN, KEY_EXE]
-errors = kui._errors()
-flash(choose + [KEY_EXE, KEY_F2] + [KEY_EXE, KEY_F1] * 8 + [KEY_EXIT, KEY_EXIT])
-assert kui_pc.keys == [] and kui._blocks() == 0 and kui._errors() == errors
-# These can also open the computer's own files, which may give errors
-for i in range(100):
-  try: flash(choose + [random.choice(ALL + [KEY_EXE] * 9) for _ in range(200)] + [None])
-  except KeyboardInterrupt: pass
-  while kui._blocks(): kui.back()
-
-# The other examples: every screen, and then random keys
-def example(name, keys):
-  sys.modules.pop(name, None)
-  kui_pc.keys = keys
-  __import__(name)
-  return sys.modules[name]
-errors = kui._errors()
-for name, keys in (("first", [KEY_1, KEY_EXIT, KEY_2, KEY_EXIT, KEY_3, KEY_LEFT, KEY_EXIT, KEY_4, KEY_EXIT, KEY_EXIT]),
-    ("formulas", [KEY_DOWN, KEY_F2] * 20 + [KEY_LEFT, KEY_UP, KEY_F1, KEY_RIGHT, KEY_EXIT]),
-    ("timer", [KEY_F1] + [0] * 20 + [KEY_F2] * 6 + [KEY_F6, KEY_EXIT, KEY_F1, KEY_F2, KEY_F3, KEY_F1, KEY_F3, KEY_EXIT])):
-  example(name, keys)
-  assert kui_pc.keys == [] and kui._blocks() == 0 and kui._errors() == errors, name
-solver = example("solver", [KEY_EXE, KEY_F6, KEY_EXIT, KEY_EXIT, KEY_DOWN] * 6 + [KEY_EXIT])
-assert kui_pc.keys == [] and kui._errors() == errors
-# Each value is the one that the others give, also at the start
-for name, _, items in solver.EQUATIONS:
+# Every tool, and then random keys in each of them
+for keys in toolbox.TOOLS: toolbox.run(keys)
+toolbox.clean()
+toolbox.run("1 DOWN 2 F6 EXE EXIT EXIT")
+v = toolbox.module("filters").values
+assert v["r"] == 2000 and abs(v["f"] * 2 * math.pi * 2000 * v["c"] - 1) < 1e-12
+toolbox.run("1 DOWN F1 DOWN 2 DOT 2 F5 F5 F5 EXE 1 0 F6 EXE F2 EXIT EXIT EXIT")
+v = toolbox.module("filters").values
+assert v["c"] == 2.2e-9 and v["f"] == 10000 and abs(v["r"] - 7234.3156) < 1e-3, v
+assert toolbox.module("shared").notes == ["Low-pass: R=7.234kohm C=2.2nF f=10kHz"], toolbox.module("shared").notes
+toolbox.run("3 F2 EXIT EXIT EXIT")
+line = toolbox.module("line")
+z, l = line.values["load"], math.tan(math.pi / 4)   # 45 degrees
+assert abs(line.impedance() - 50 * (z + 50j * l) / (50 + 1j * z * l)) < 1e-9
+toolbox.clean()
+# Each value of the solver is the one that the others give, also at the start
+for name, _, items in toolbox.module("solver", "2").EQUATIONS:
   v = {key: start for key, _, _, start, _ in items}
   for i in range(20):
     for key, _, _, start, function in items:
@@ -1156,14 +1042,37 @@ for name, _, items in solver.EQUATIONS:
       assert abs(r - v[key]) <= (1e-5 if i == 0 else 1e-9) * abs(r), (name, key, r, v[key])
     for key, _, _, start, _ in items: v[key] = start * random.uniform(.1, 10)
     v[items[-1][0]] = items[-1][4](v)
-for name in ("formulas", "timer", "solver"):
+errors = kui._errors()
+for tool in "1 2 3 4 6 7 8 9 A".split():
   for i in range(40):
-    keys = [random.choice(ALL + [0, 0, 0, KEY_EXE, KEY_DOWN, KEY_F1, KEY_F2]) for _ in range(200)] + [None]
-    try: example(name, keys)
-    except KeyboardInterrupt: pass
-    while kui._blocks(): kui.back()
-assert kui._errors() == errors
-print("examples ok")
+    gc.threshold(2000 if i % 4 == 0 else 50000)
+    toolbox.random_keys(toolbox.codes(tool) + [random.choice(ALL + [0, 0, 0, KEY_EXE, KEY_DOWN, KEY_F1, KEY_F2, KEY_ADD])
+      for _ in range(200)] + [None])
+    for m in ("filters", "line", "antenna", "solver"): sys.modules.pop("tbox." + m, None)
+gc.threshold(20000)
+toolbox.clean()
+
+# In a folder that isn't in the path, like when it's opened with the file browser
+def copy(name, to):
+  with open(EXAMPLES + name) as f: text = f.read()
+  with open(to + "/" + name, "w") as f: f.write(text)
+BUILD = os.getcwd() + "/build/pc/"
+for d in ("APPS", "APPS/tbox"):
+  try: os.mkdir(BUILD + d)
+  except OSError: pass
+for f in ["toolbox.py"] + ["tbox/" + f for f in kui.files(EXAMPLES + "tbox", ".py") if f[-1] != "/"]: copy(f, BUILD + "APPS")
+path = sys.path[:]
+for m in list(sys.modules):
+  if m.startswith("tbox") or m == "toolbox": sys.modules.pop(m)
+sys.path[:] = [BUILD[:-1]]
+before = kui._errors()
+kui_pc.keys = toolbox.codes("9 F1 1 EXE EXIT 2 EXIT 8 EXIT EXIT")
+__import__("APPS.toolbox")
+sys.path[:] = path
+assert kui_pc.keys == [] and kui._errors() == before
+assert sys.modules["tbox.notes"].__file__.startswith(BUILD + "APPS/"), sys.modules["tbox.notes"].__file__
+assert kui.load(BUILD + "APPS/toolbox.set")["notes"][-1] == "U"
+print("toolbox ok")
 
 # The programs in the README and the manual
 def programs(path):

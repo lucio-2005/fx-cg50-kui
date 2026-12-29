@@ -1,8 +1,7 @@
-# Simulates a circuit with SPICE and shows the graphs. It also needs spice.mpy,
-# from https://github.com/lucio-2005/fx-cg50-spice
-# On the simulation: EXIT cancels it
+# Simulates a circuit with SPICE. This also needs spice.mpy next to kui.mpy, from
+# https://github.com/lucio-2005/fx-cg50-spice
 import kui
-import spice
+from tbox import shared
 
 values = {"r": 100, "l": 10e-3, "c": 1e-6}
 
@@ -24,16 +23,21 @@ def frequency(p):
     ("Phase", p["vp(out)"], "deg")), "f", "Hz", "x")
 
 def simulate():
-  # Mistakes in the circuit appear in a message
+  # This is here and not at the top, as the other tools don't need it
+  try: import spice
+  except ImportError:
+    kui.message("This needs spice.mpy, next to kui.mpy")
+    return
+  # EXIT cancels it, and mistakes in the circuit appear in a message
   results = spice.run(NETLIST % (values["r"], values["l"], values["c"]), kui.progress)
   # SPICE chooses the order of the analyses, so look for them by their x axis
   plots = {p.sweep: p for p in results}
   kui.pick("RESULTS", ("Step response", "Frequency response"), lambda i:
     frequency(plots["frequency"]) if i else step(plots["time"]))
 
-kui.form("RLC CIRCUIT", (
-  ("R", "r", kui.number("ohm")),
-  ("L", "l", kui.number("H")),
-  ("C", "c", kui.number("F")),
-  ("Simulate", simulate)), values)
-kui.run()
+def open():
+  kui.form("RLC CIRCUIT", (
+    ("R", "r", shared.number("ohm")),
+    ("L", "l", shared.number("H")),
+    ("C", "c", shared.number("F")),
+    ("Simulate", simulate)), values)

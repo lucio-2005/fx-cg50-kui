@@ -1,7 +1,8 @@
-# Finds any value of some equations. Change the ones that you know, and press F1
-# on the one to find. F6 shows the equation. Physical constants are under OPTN.
+# Equations where any value can be found. Change the ones that you know, and press
+# F1 on the one to find.
 import kui
 from math import pi, sqrt
+from tbox import shared
 
 H, C, Q, K, G = 6.62607015e-34, 299792458, 1.602176634e-19, 1.380649e-23, 9.80665
 
@@ -37,16 +38,23 @@ def solve(i):
   name, latex, items = EQUATIONS[i]
   values = {key: start for key, _, _, start, _ in items}
   functions = {key: function for key, _, _, _, function in items}
-  def show():
+
+  # kui calls this for the marked value after each change of the others. An error,
+  # such as a division by zero, appears in a message.
+  def find(key): return functions[key](values)
+
+  def note():
+    shared.note(name + ": " + " ".join(["%s=%s" % (key, shared.text(values[key], unit))
+      for key, _, unit, _, _ in items]))
+
+  def view():
     def draw():
       kui.title(name)
       kui.formula(198, 80, latex, 0, 1)
     kui.screen(draw)
-  # kui calls find() for the marked value after each change. An error in it, such
-  # as a division by zero, appears in a message.
-  def find(key): return functions[key](values)
-  kui.form(name, [(label, key, kui.number(unit)) for key, label, unit, _, _ in items],
-    values, None, (None, None, None, None, None, (">VIEW", show)), find)
 
-kui.pick("SOLVER", [e[0] for e in EQUATIONS], solve)
-kui.run()
+  kui.form(name, [(label, key, shared.number(unit)) for key, label, unit, _, _ in items],
+    values, None, (None, ("NOTE", note), None, None, None, (">VIEW", view)), find)
+
+def open():
+  kui.pick("SOLVER", [e[0] for e in EQUATIONS], solve)

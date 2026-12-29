@@ -3,3 +3,5 @@
 .mpy_ld_cache/
 __pycache__/
 *.mpy
+/examples/toolbox.set
+/examples/tbox/*.pic

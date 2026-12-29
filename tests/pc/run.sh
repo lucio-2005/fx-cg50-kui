@@ -14,7 +14,7 @@ source="$PWD/.pythonextra/$version"
 build="$PWD/build/pc"
 mkdir -p "$build"
 # The features of the calculator's Python, except the ones that need its hardware
-features="$(grep -E '^#define MICROPY_(PY_|CONFIG_|ENABLE_SOURCE|ENABLE_DOC|HELPER_|BUILTIN_|KBD_|MODULE_|ALLOC_PARSE|GC_ALLOC)' \
+features="$(grep -E '^#define MICROPY_(PY_|CONFIG_|ENABLE_SOURCE|ENABLE_DOC|HELPER_|BUILTIN_|KBD_|MODULE_|ALLOC_PARSE|GC_ALLOC|RELATIVE_FILE)' \
     "$source/ports/sh/mpconfigport.h" | grep -vE 'INCLUDEFILE|SEED_INIT|PY_TIME')"
 if [ "$features" != "$(cat "$build/calculator.h" 2>/dev/null)" ]; then
     rm -rf "$build"

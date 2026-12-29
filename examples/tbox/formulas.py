@@ -1,7 +1,8 @@
-# A sheet of formulas, on a screen that the program draws by itself.
-# Up and down: choose   left and right: other page   EXIT: quit
+# A sheet of formulas, on a screen that's drawn here, and questions about them.
+# Up and down: choose   left and right: other page   EXIT: back
 import kui
-from gint import KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT
+import random
+from gint import KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_EXE
 
 # Name of each page, and name and LaTeX of its formulas. LaTeX is written as
 # r"...", or Python would change the backslashes.
@@ -51,5 +52,27 @@ def turn(by):
   page = (page + by) % len(PAGES)
   selected = first = 0
 
-kui.screen(draw, key, (("PREV", lambda: turn(-1)), ("NEXT", lambda: turn(1))))
-kui.run()
+def quiz():
+  """Asks for the formulas of this page, until all of them are known"""
+  cards = sorted(PAGES[page][1], key=lambda card: random.random())
+  def draw():
+    kui.status(("Quiz", "%d left" % len(cards)))
+    kui.text(198, 50, cards[0][0], 0, 2, 1)
+    if fkeys != QUESTION: kui.formula(198, 100, cards[0][1], 0, 1)
+  def show(): fkeys[:] = ANSWER
+  def answer(known):
+    fkeys[:] = QUESTION
+    card = cards.pop(0)
+    if not known: cards.append(card)      # ask it again later
+    if not cards:
+      kui.back()
+      kui.message("You know all of them!")
+  QUESTION = [("SHOW", show)]
+  ANSWER = [("I KNEW", lambda: answer(True)), ("NO", lambda: answer(False))]
+  fkeys = QUESTION[:]                     # the labels can change at any time
+  # EXE is the same as F1
+  kui.screen(draw, lambda k: fkeys[0][1]() if k == KEY_EXE else None, fkeys)
+
+def open():
+  kui.screen(draw, key, (("PREV", lambda: turn(-1)), ("NEXT", lambda: turn(1)),
+    None, None, None, (">QUIZ", quiz)))

@@ -35,7 +35,7 @@ jobs:
           retention-days: 14
       - run: |
           mkdir out
-          cp examples/*.py examples/*.txt tests/*.py LICENSE THIRD-PARTY.md out/
+          cp -r examples/* tests/*.py LICENSE THIRD-PARTY.md out/
       - uses: actions/upload-artifact@v7
         with:
           name: examples # GitHub makes examples.zip
@@ -63,5 +63,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ github.event.release.tag_name }}
         run: |
-          zip -j examples.zip examples/*
+          (cd examples && zip -r ../examples.zip .)
           gh release upload "$VERSION" kui.mpy examples.zip --clobber
