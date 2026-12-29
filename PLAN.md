@@ -223,12 +223,14 @@ Written and tested on a computer, not yet on the calculator.
 
 Target: about 15 kB.
 
-- [ ] Parts: R, L, C, sources, diode, LED, BJT, MOSFET, op-amp, switch,
+- [ ] Parts: R, L, C, sources, diodes, BJT, MOSFET, JFET, op-amp, switch,
       transformer, ground
 - [ ] 16-pixel grid (24x10 cells), rotation, wires, junction dots, labels
 - [ ] Short text description, one line per part, from code or a file
 - [ ] A screen where parts can be chosen and their values changed
 - [ ] An editor to draw circuits with the arrows
+- [ ] Parameters of the parts: a form in the editor
+- [ ] Netlists for SPICE from these circuits
 
 **Demo:** the hand-drawn circuits of `examples/spice_lab.py`.
 
@@ -237,7 +239,8 @@ overlap in the demo circuits.
 
 ## Stage 6: SPICE app
 
-Not now: for the moment, there's only the small demo in the toolbox.
+Not now: for the moment, there's only the demo in the toolbox, which simulates
+the circuits of the editor.
 
 In Python, using `kui.mpy` and `spice.mpy`. The SPICE module stays an engine
 with no interface, so the app goes in that repository's `examples` folder.
@@ -251,7 +254,6 @@ with no interface, so the app goes in that repository's `examples` folder.
 
 ## Later
 
-- Making a netlist for SPICE from a circuit of the editor
 - Typing formulas in 2D, as in Casio's Math mode
 - `kui` in standalone add-ins, with a third version of the port file
 - `kui` functions for programs running in `wasm.mpy`

@@ -175,8 +175,9 @@ CIRCUIT = """
 V1 1,1 down pulse 5V
 wire 1,1 2,1
 R1 2,1 right 100
-wire 4,1 6,1
+wire 4,1 7,1
 C1 6,1 down 1uF
+node 7,1 out
 wire 1,3 6,3
 gnd 3,3
 """
@@ -197,14 +198,15 @@ Each line has a part: `name x,y direction options value`. Positions are on a gri
 | `C1` | Capacitor | `polar`, with + at the start | 0,0 and 2,0 |
 | `V1` | Voltage source, with + at the start | `ac`, `pulse`, `battery` | 0,0 and 2,0 |
 | `I1` | Current source | `ac` | 0,0 and 2,0 |
-| `D1` | Diode | `led`, `zener` | 0,0 and 2,0 |
+| `D1` | Diode | `led`, `zener`, `schottky` | 0,0 and 2,0 |
 | `S1` | Switch | `closed` | 0,0 and 2,0 |
 | `Q1` | Transistor | `pnp` | base 0,0, collector 1,-1, emitter 1,1. In `pnp`, collector and emitter are exchanged |
 | `M1` | MOSFET | `pmos` | gate 0,0, drain 2,-1, source 2,1. In `pmos`, drain and source are exchanged |
+| `J1` | JFET | `pjf` | gate 0,0, drain 1,-1, source 1,1. In `pjf`, drain and source are exchanged |
 | `U1` | Operational amplifier | | - 0,0, + 0,2, output 3,1 |
 | `T1` | Transformer | | 0,0 and 0,2, 3,0 and 3,2 |
 
-`flip` mirrors a part, for example to have the + of an amplifier over the -. The value is the rest of the line, up to 15 letters.
+`flip` mirrors a part, for example to have the + of an amplifier over the -. The value is the rest of the line, up to 15 letters. [Parameters](#simulation) such as `bf=200` can be after it, and aren't drawn.
 
 | Line | |
 |-|-|
@@ -219,9 +221,10 @@ Points where 3 or more lines meet get a dot, and wires that only cross don't. Na
 
 ### Editor
 
-| Drawing | Parts |
+| | |
 |:-:|:-:|
 | ![Editor with a circuit on a grid](pictures/editor.png) | ![The parts that the editor has](pictures/parts.png) |
+| ![Form with the parameters of a voltage source](pictures/parameters.png) | |
 
 ```python
 values = {"circuit": ""}
@@ -234,18 +237,58 @@ The arrows move the cursor, and what's under it is blue.
 
 | Key | |
 |-|-|
-| EXE | On a part: type its value. Somewhere else: choose a new part |
-| F1 PART | Choose a new part. Move it with the arrows, turn it with F1, mirror it with F2, change its type with F3, and put it down with EXE. Then type its value, or press EXE for none. The cursor goes to its other end |
+| EXE | On a part: change its value, type, parameters and name. Somewhere else: choose a new part |
+| Numbers | On a part: replace its value |
+| F1 PART | Choose a new part, from two pages. Move it with the arrows, turn it with F1, mirror it with F2, change its type with F3, and put it down with EXE. Then type its value, if it needs one, or press EXE for none. The cursor goes to its other end |
 | F2 WIRE | Start a wire here. EXE ends it at a part or another wire, and makes a corner anywhere else. F2, EXIT or EXE again end it there |
 | F3 MOVE | Move the part. Its wires stay |
 | F4 TURN | Turn it |
 | F5 | The app's own function, or UNDO |
-| F6 | The other keys: TYPE, FLIP, NAME, DELETE and UNDO |
+| F6 | The other keys: TYPE, FLIP, EDIT, DELETE and UNDO |
 | DEL | Delete the part or wire |
 
 Parts get a free name, such as `R3`. A new name must start with the same letter, as it says which part it is. UNDO goes back up to 30 changes. Comments and empty lines in a text are lost when the circuit is changed.
 
 See [`circuit.py`](../examples/tbox/circuit.py).
+
+### Simulation
+
+`kui.netlist(circuit, analyses="")` makes the text for [SPICE](https://github.com/lucio-2005/fx-cg50-spice) from a circuit. It returns the text and a list with what can be shown:
+
+```python
+import spice
+text, signals = kui.netlist(CIRCUIT, ".tran 20u 5m")
+p, = spice.run(text, kui.progress)
+name, signal, unit, factor, place = signals[0]
+kui.plot("RC CIRCUIT", p["time"], ((name, [y * factor for y in p[signal]], unit),), "t", "s")
+```
+
+- `analyses` has a line for each analysis, such as `.op`, `.dc v1 0 5 .1`, `.ac dec 20 10 1meg` or `.tran 20u 5m`.
+- The voltages are first, and the ones with a `node` before the others. Their name is the one of the node, or two of the parts there, and `place` is a position on the grid where it can be written.
+- The currents have the name of a part, and `None` for the place. They go into the first end of a part, the collector or the drain, and out of the + of a voltage source.
+
+The circuit needs a `gnd`. Nodes with the same name are connected, and so are supplies with the same voltage. A mistake raises `ValueError`, such as `R1 has no value`.
+
+Values can have units and prefixes, and are read as in the rest of kui: `1M` is a million and `1m` a thousandth, unlike in SPICE. The value of a transistor, diode or amplifier, such as `BC547`, is only a label. How it works depends on its parameters:
+
+| Part | Parameters, and what they are without one |
+|-|-|
+| `V1 ac`, `I1 ac` | `freq=50`, `off=0` for the offset. The value is the amplitude |
+| `V1 pulse` | `low=0`, `delay=0`, `rise=1u`, `fall=1u`, `width=1m`, `period=2m`. The value is the high level |
+| Sources | `ac` is the amplitude for `.ac`: 1 for `ac` and `pulse`, and 0 for the others. A battery has none |
+| `C1`, `L1` | `ic` is the voltage or current at the start of `.tran` |
+| `D1` | `is=1e-14` or 1u for `schottky`, `n=1`, `rs=0`, `cjo=0`. The value of a `zener` is its voltage |
+| `D1 led` | `vf=2` is the voltage at 10 mA, `rs=0`, `cjo=0` |
+| `Q1` | `bf=100` is the gain, `is=1e-14`, `vaf=0`, `cje=0`, `cjc=0` |
+| `M1` | `vto=1`, or -1 for `pmos`, `kp=200u`, `lambda=0`, `w=100u`, `l=1u` |
+| `J1` | `vto=-2`, `beta=1m`, `lambda=0` |
+| `U1` | `gain=100k`, `gbw=1M`, `max=12` and `min=-12` for the output |
+| `S1` | `t` is when it opens or closes, or 0 for never, `ron=1m`, `roff=1e15` |
+| `T1` | `l=1` is the first inductance, `k=0.999`. The value is the ratio, such as `10:1` |
+
+Diodes and transistors can also have the other parameters of SPICE's models, such as `tf=1n`.
+
+See [`simulate.py`](../examples/tbox/simulate.py).
 
 ## Windows
 

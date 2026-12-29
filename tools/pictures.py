@@ -18,6 +18,7 @@ PICTURES = {
     "circuit": "5 EXE RIGHT",
     "editor": "5 DOWN EXE RIGHT RIGHT",
     "parts": "5 DOWN EXE F1",
+    "parameters": "5 DOWN EXE EXE DOWN",
     "table": "XOT DOWN EXE RIGHT",
 }
 out = os.path.join(ROOT, "docs", "pictures")
