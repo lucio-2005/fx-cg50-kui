@@ -1,6 +1,6 @@
 # Making an app with kui
 
-This is a small app, made in four steps. Every step is a complete program: write it in a file such as `ohm.py`, copy it next to `kui.mpy` and open it in PythonExtra+. The [README](../README.md) describes all the functions.
+This is a small app, made in four steps. Every step is a complete program: write it in a file such as `ohm.py`, copy it next to `kui.mpy` and open it in PythonExtra+. [Functions of kui](reference.md) describes all of them.
 
 ## 1. A screen
 
@@ -25,25 +25,32 @@ Always write formulas as `r"..."`, or Python changes the backslashes.
 ```python
 import kui
 
-values = {"v": 5.0, "r": 1000.0}
+values = {"v": 5, "r": 1000}
 
-def result():
-    def draw():
-        kui.title("RESULT")
-        kui.line(0, "I :%.3f mA" % (values["v"] / values["r"] * 1000))
-    kui.screen(draw)
+def current():
+    return values["v"] / values["r"]
+
+def graph():
+    kui.plot("CURRENT", (0, 2 * values["v"]), [("I", lambda v: v / values["r"], "A")], "V", "V")
 
 kui.form("OHM'S LAW", (
-    ("Voltage (V)", "v", float),
-    ("Resistance (ohm)", "r", float),
-    ("Calculate", result),
+    ("Voltage", "v", kui.number("V")),
+    ("Resistance", "r", kui.number("ohm")),
+    ("Current", current, kui.number("A")),
+    ("Graph", graph),
 ), values)
 kui.run()
 ```
 
-The form changes `values` by itself. Screens open on top of each other, so EXIT goes back from the result to the form.
+There are three kinds of fields here:
 
-Set the resistance to 0 and press Calculate. Errors appear in a message with the line where they happened, and the app goes on.
+- **Values** have a key of the dictionary, such as `"v"`. The form changes `values` by itself. `kui.number` is for numbers with a unit, and there are also types for text, choices and more.
+- **Results** have a function instead of a key. They're calculated again after each change.
+- **Buttons** have only a function, which is called with EXE.
+
+Screens open on top of each other, so EXIT goes back from the graph to the form.
+
+Set the resistance to 0. The current becomes `-`, as it can't be calculated. If you then press Graph, there's nothing to draw. Errors in other functions appear in a message with the line where they happened, and the app goes on.
 
 ## 3. Questions and lists
 
@@ -53,14 +60,14 @@ import kui
 history = []
 
 def add():
-    v = kui.ask("Voltage (V)?", float)
+    v = kui.ask("Voltage?", kui.number("V"))
     if v is None: return          # EXIT was pressed
-    r = kui.ask("Resistance (ohm)?", float)
+    r = kui.ask("Resistance?", kui.number("ohm"))
     if r is None: return
     if r == 0:
         kui.message("The resistance can't be 0")
         return
-    history.append("%g V, %g ohm: %g A" % (v, r, v / r))
+    history.append("%s, %s: %s" % (kui.si(v, 3, "V"), kui.si(r, 3, "ohm"), kui.si(v / r, 3, "A")))
 
 def delete():
     if history and kui.confirm("Delete this?"):
@@ -70,7 +77,7 @@ kui.pick("OHM'S LAW", history, None, (("ADD", add), ("DELETE", delete)))
 kui.run()
 ```
 
-`ask`, `confirm` and `message` wait for the answer. The list always shows what's in `history`, so there's nothing to update.
+`ask`, `confirm` and `message` wait for the answer. `si` writes a number with a prefix, such as `5.00mA`. The list always shows what's in `history`, so there's nothing to update.
 
 ## 4. Keeping them for the next time
 
@@ -98,9 +105,7 @@ The file is next to the program. `finally` also saves it if AC/ON is pressed. On
 - `draw` is called often, so do long calculations before opening the screen.
 - For something slow, call `kui.progress(percent, "Text")` regularly. EXIT then stops it with `kui.Cancel`, which goes back to the screen if you don't catch it.
 - AC/ON always stops the program.
-- `kui.number("V")` instead of `float` lets you type `4.7k` or `2*pi*50`, and shows the unit.
-- `kui.plot("SINE", (0, 10), [("sin", math.sin)])` opens a graph with a cursor and zoom. It can also show lists of values.
 - `kui.timer(1000, function)` calls a function every second while the screen on top is visible.
 - Windows can open other windows, but only a few inside each other: the calculator has little memory for this.
 
-More examples are in [`examples`](../examples): [`flash.py`](../examples/flash.py) shows flashcards from a text file, [`list.py`](../examples/list.py) has lists and windows, [`plots.py`](../examples/plots.py) has graphs, [`charts.py`](../examples/charts.py) has Smith charts and polar graphs, [`rcfilter.py`](../examples/rcfilter.py) has units, results and a value to find, and [`sketch.py`](../examples/sketch.py) draws freely.
+The [examples](../README.md#examples) show the rest, such as files, graphs and drawing.
