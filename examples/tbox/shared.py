@@ -4,15 +4,18 @@ import kui
 DEFAULTS = {"name": "", "digits": 4, "complex": "a+jb", "z0": 50.0, "grid": True}
 settings = dict(DEFAULTS)
 notes = []
+# A drawing to start with, for the circuit editor
+drawing = {"circuit": "V1 2,2 down 9V\nR1 2,2 right 330\nD1 4,2 down led\nwire 2,4 4,4"}
 
 def restore(saved):
   # The file can be missing or from another version
   if not isinstance(saved, dict): return
   settings.update(saved.get("settings", {}))
   notes.extend(saved.get("notes", []))
+  drawing.update(saved.get("drawing", {}))
 
 def state():
-  return {"settings": settings, "notes": notes}
+  return {"settings": settings, "notes": notes, "drawing": drawing}
 
 # Types for fields and questions
 def number(unit=""):

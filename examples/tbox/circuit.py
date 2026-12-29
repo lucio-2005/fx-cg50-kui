@@ -1,6 +1,7 @@
-# A circuit whose values can be changed, and its simulation with SPICE. That needs
-# spice.mpy next to kui.mpy, from https://github.com/lucio-2005/fx-cg50-spice
+# A circuit whose values can be changed, and an editor to draw one. The simulation
+# needs spice.mpy next to kui.mpy, from https://github.com/lucio-2005/fx-cg50-spice
 import kui
+from tbox.shared import drawing
 
 # One line for each part: name, position on the grid, direction and value. The
 # values of the parts in the dictionary are written by kui.
@@ -48,6 +49,17 @@ def simulate():
   kui.pick("RESULTS", ("Step response", "Frequency response"), lambda i:
     frequency(plots["frequency"]) if i else step(plots["time"]))
 
-def open():
+def rlc():
   # Arrows: choose a part   EXE: change its value
   kui.schematic("RLC CIRCUIT", CIRCUIT, values, None, (("RUN", simulate),))
+
+def draw():
+  # The editor changes the text in drawing["circuit"], which is written like the
+  # one above. toolbox.py saves it at the end.
+  kui.circuit_editor("DRAWING", drawing, fkey=(">VIEW", view))
+
+def view():
+  kui.schematic("DRAWING", drawing["circuit"])
+
+def open():
+  kui.pick("CIRCUITS", ("RLC circuit", "Draw a circuit"), lambda i: (rlc, draw)[i]())
