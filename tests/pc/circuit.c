@@ -76,6 +76,13 @@ int main(int argc, char **argv)
                 rand() % 10, words[22 + rand() % 5], words[22 + rand() % 16]);
         circuit_read(&c, text, &line);
         circuit_layout(&c);
+        /* Written and read again, it's the same */
+        static char first[20000], second[20000];
+        static circuit_t copy;
+        if(circuit_write(&c, first, sizeof first) < 0) return printf("too long\n"), 1;
+        char const *mistake = circuit_read(&copy, first, &line);
+        circuit_write(&copy, second, sizeof second);
+        if(mistake || strcmp(first, second)) return printf("%s\nis read as\n%s\n", first, second), 1;
         if(i % 20 < 2) circuit_draw(&c, rand() % 400 - 200, rand() % 200 - 100, BLACK, rand() % 9, &area);
     }
     for(int i = 0; i < SCREEN_W * (24 + UI_Y); i++)

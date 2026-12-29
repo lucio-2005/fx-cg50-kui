@@ -305,6 +305,15 @@ PARTS_RLC = {"V1": 5, "R1": 100, "L1": 10e-3, "C1": 1e-6}
 CIRCUITS += [schematic("RIGHT", RLC, PARTS_RLC), schematic("RIGHT RIGHT 4 DOT 7 F5", RLC, PARTS_RLC), schematic("", AMPLIFIER, {}),
   schematic("DOWN DOWN RIGHT", "R1 0,0 down\nR2 0,12 down\nR3 30,12 down 1\nwire 0,2 0,12\nwire 0,14 30,14", {"R1": 1, "R2": 2.2e3, "R3": 3e16}),
   schematic("DOWN DOWN RIGHT RIGHT", "R1 0,0 down\nR2 30,12 down 4", {})]
+def editor(keys, text=""):
+  def draw():
+    kui.circuit_editor("EDITOR", {"circuit": text}, fkey=("RUN", kui.back))
+    press(keys)
+    kui._draw()
+    while kui._blocks(): kui.back()
+  return draw
+CIRCUITS += [editor(k) for k in ("", "EXE", "F1 UP UP RIGHT EXE F1 F2", "F1 EXE EXE 4 DOT 7 F6", "F1 EXE EXE 1 EXE F2 RIGHT RIGHT DOWN DOWN DOWN", "F1 LEFT EXE EXE LOG")]
+CIRCUITS += [editor(k, RLC) for k in ("RIGHT RIGHT", "F6", "DOWN DOWN RIGHT RIGHT", "F3 LEFT", "DOWN " * 12, "F6 F3")]
 CIRCUITS += [circuit(RLC), circuit(RECTIFIER), circuit(AMPLIFIER), circuit(INVERTER)]
 
 SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS + TABLES + CIRCUITS

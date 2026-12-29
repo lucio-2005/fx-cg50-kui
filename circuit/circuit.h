@@ -10,7 +10,7 @@
 #define CIRCUIT_VALUE 16
 
 enum { PART_R, PART_L, PART_C, PART_V, PART_I, PART_D, PART_Q, PART_M, PART_U,
-    PART_S, PART_T, PART_GND, PART_VCC, PART_NODE, PART_TEXT };
+    PART_S, PART_T, PART_GND, PART_VCC, PART_NODE, PART_TEXT, PART_KINDS };
 
 typedef struct { short x1, y1, x2, y2; } rect_t;
 
@@ -33,15 +33,37 @@ typedef struct {
     part_t part[CIRCUIT_PARTS];
     wire_t wire[CIRCUIT_WIRES];
     rect_t all;                         /* with the labels */
+    int marked;                         /* wires from this one are selected */
 } circuit_t;
 
 /* Read a text. Returns NULL, or a message about the mistake in *line. */
 char const *circuit_read(circuit_t *c, char const *text, int *line);
+/* The opposite. Returns the length, or -1 if it's longer than [max]. */
+int circuit_write(circuit_t const *c, char *text, int max);
 /* Find places for the names and values, and the size */
 void circuit_layout(circuit_t *c);
 /* Draw it with the start of the grid at (x, y), and one of the parts, or -1, in
    another color. Nothing is drawn outside of [area]. */
 void circuit_draw(circuit_t const *c, int x, int y, int color, int selected,
     rect_t const *area);
+/* The part or wire at a place on the grid, or -1. The layout must be done. */
+int circuit_part_at(circuit_t const *c, int x, int y);
+int circuit_wire_at(circuit_t const *c, int x, int y);
+/* Is something connected at a place? */
+int circuit_touches(circuit_t const *c, int x, int y);
+void circuit_remove_part(circuit_t *c, int i);
+void circuit_remove_wire(circuit_t *c, int i);
+/* Add lines between two places, first horizontal or first vertical. Returns 0
+   if there's no space left. */
+int circuit_connect(circuit_t *c, int x1, int y1, int x2, int y2, int horizontal);
+/* Go from the start of a part with two ends to the other one */
+void circuit_other_end(part_t const *p, int *x, int *y);
+/* Letter of a kind with names, or 0 */
+char circuit_letter(int kind);
+/* Give a part the first name that's free, such as R3 */
+void circuit_name(circuit_t const *c, part_t *p);
+/* Number of options that a kind has, and the word of one of them */
+int circuit_options(int kind);
+char const *circuit_option(part_t const *p);
 /* Unit of the value of a part */
 char const *circuit_unit(part_t const *p);

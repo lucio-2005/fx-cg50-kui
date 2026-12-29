@@ -435,11 +435,11 @@ class spice:
       {"frequency": x, "vdb(out)": x, "vp(out)": x})
     tr.sweep, ac.sweep, ac.xlog = "time", "frequency", True
     return ac, tr
-toolbox.run("5 F1 EXIT EXIT EXIT")   # a message, without it
+toolbox.run("5 EXE F1 EXIT EXIT EXIT EXIT")   # a message, without it
 sys.modules["spice"] = spice
 graphs = " EXE LEFT EXIT DOWN EXE ADD EXIT EXIT"
 for spice.fails, keys, shown_errors in ((0, "NO NO NO" + graphs, 0), (0, "EXIT", 0), (1, "NO NO NO EXE", 1)):
-  toolbox.run("5 F1 " + keys + " EXIT EXIT", shown_errors)
+  toolbox.run("5 EXE F1 " + keys + " EXIT EXIT EXIT", shown_errors)
 del sys.modules["spice"]
 print("lists and windows ok")
 
@@ -1006,9 +1006,10 @@ assert toolbox.module("sketch").picture == {(5, 5): 0, (6, 5): 2} and kui.load(E
 toolbox.clean()
 toolbox.run("B EXE LOG EXE 9 9 EXE F2 DOWN 7 5 EXE F2 EXIT 9 F1 1 EXE EXIT EXIT")
 saved = {"settings": {"name": "B", "digits": 8, "complex": "Angle", "z0": 75.0, "grid": False}, "notes": ["U"]}
+saved["drawing"] = toolbox.module("shared").drawing
 assert kui.load(EXAMPLES + "toolbox.set") == saved, kui.load(EXAMPLES + "toolbox.set")
 toolbox.run("9 EXE EXIT F2 2 EXE F3 F1 EXIT B UP EXE F1 EXIT EXIT")
-assert toolbox.module("shared").state() == {"settings": toolbox.module("shared").DEFAULTS, "notes": []}
+assert toolbox.module("shared").state() == {"settings": toolbox.module("shared").DEFAULTS, "notes": [], "drawing": saved["drawing"]}
 # AC/ON also keeps them, and damaged files are ignored
 raises(lambda: toolbox.run("9 F1 5 EXE", 0, [None]), KeyboardInterrupt)
 while kui._blocks(): kui.back()
@@ -1177,6 +1178,61 @@ kui.schematic("C", scenes.RLC, dict(c), lambda k: kui.back())
 scenes.press("5 EXE")
 assert kui._blocks() == 0
 print("circuits ok")
+
+# The editor: keys, and the lines that they make
+def drawn(keys, text=None, **kw):
+  log.clear()
+  v = {} if text is None else {"circuit": text}
+  kui.circuit_editor("E", v, **kw)
+  for k in keys.split(): scenes.press(k); kui._draw()
+  while kui._blocks(): kui.back()
+  return v["circuit"].strip().split("\n")
+R = "R1 2,2 right"
+for keys, lines in (("", [""]), ("EXE EXE EXE EXE", [R]), ("EXE EXIT EXIT", None), ("F1 EXE F1 F1 EXE 4 DOT 7 F6 EXE", ["R1 2,2 left 4.7k"]),
+    ("EXE EXE EXE EXE F1 EXE EXE EXE", [R, "R2 4,2 right"]),                    # the next one starts at the end
+    ("EXE EXE EXE EXE F1 EXE EXE EXE F6 F4", [R]), ("EXE EXE EXE EXE F6 F5", [""]), ("EXE EXE EXE 1 EXE F6 F5", [R]), ("EXE EXE EXE EXE DEL F6 F5", [R]),
+    ("EXE EXE EXE EXIT", [R]), ("EXE EXIT", [""]), ("EXE RIGHT EXE EXE 1 0 F5 F5 F5 EXE", ["L1 2,2 right 10nH"]),
+    ("EXE EXE EXE EXE F6 F1 F1 F2 F1 F2", [R]), ("EXE EXE EXE EXE F6 F1 F2", [R + " box flip"]), ("EXE EXE EXE EXE F4", ["R1 2,2 down"]),
+    ("EXE EXE EXE EXE F6 F3 7 EXE", ["R1M 2,2 right"]), ("EXE EXE EXE EXE F6 F3 DEL DEL LOG EXE EXIT EXIT", [R]),
+    ("EXE EXE EXE EXE F3 DOWN DOWN RIGHT EXE", ["R1 3,4 right"]), ("EXE EXE EXE EXE F3 DOWN EXIT", [R]),
+    ("F2 RIGHT RIGHT DOWN EXE EXE", ["wire 2,2 4,2 4,3"]), ("F2 DOWN RIGHT RIGHT EXE EXIT", ["wire 2,2 2,3 4,3"]), ("F2 EXE", [""]), ("F2 RIGHT F2", [""]),
+    ("F2 RIGHT EXE DOWN EXE EXE", ["wire 2,2 3,2", "wire 3,2 3,3"]), ("F2 RIGHT RIGHT DOWN EXE EXE DEL", ["wire 2,2 4,2"]),
+    ("F2 RIGHT RIGHT DOWN EXE EXE UP LEFT DEL", ["wire 4,2 4,3"]),
+    ("F1 LEFT EXE EXE EXE", [""]), ("F1 LEFT EXE EXE EXIT", [""]), ("F1 LEFT EXE EXE LOG EXE", ["text 2,2 B"]), ("F1 LEFT LEFT EXE EXE LOG EXE", ["node 2,2 B"]),
+    ("F1 DOWN DOWN RIGHT EXE EXE", ["gnd 2,2"])):
+  if lines: assert drawn(keys) == lines, (keys, drawn(keys))
+# The RLC circuit, only with keys
+assert drawn("F1 RIGHT RIGHT RIGHT EXE F1 F3 F3 EXE 5 EXE UP UP F2 RIGHT EXE EXE "
+  "EXE LEFT LEFT LEFT EXE EXE 1 0 0 EXE F2 RIGHT EXE EXE F1 RIGHT EXE EXE 1 0 F5 EXE F2 RIGHT RIGHT EXE EXE "
+  "EXE RIGHT EXE F1 EXE 1 F5 F5 EXE F2 LEFT LEFT LEFT LEFT LEFT LEFT LEFT LEFT EXE "
+  "RIGHT RIGHT RIGHT F1 DOWN DOWN LEFT EXE EXE") == ["V1 2,2 down pulse 5V", "R1 3,2 right 100", "L1 6,2 right 10mH", "C1 10,2 down 1uF", "gnd 5,4",
+  "wire 2,2 3,2", "wire 5,2 6,2", "wire 8,2 10,2", "wire 10,4 2,4"]
+assert drawn("", scenes.RLC) == scenes.RLC.split("\n") and drawn("DOWN", "# x\n\nr1 1,1\n") == ["# x", "", "r1 1,1"]
+assert drawn("F4", "# x\n\nr1 1,1\n") == ["r1 1,1 down"]
+drawn("F4 F6 F5 F5", "R1 1,1", changed=lambda: log.append(1)); assert log == [1, 1]
+drawn("F5", "R1 1,1", fkey=("RUN", lambda: log.append(5))); assert log == [5]
+drawn("F4 " * 40 + "F6 " + "F5 " * 50, "R1 1,1")
+for bad in (lambda: kui.circuit_editor("E", 5), lambda: kui.circuit_editor("E", {"circuit": "x"}), lambda: kui.circuit_editor(5, {}),
+    lambda: kui.circuit_editor("E", {}, fkey=5), lambda: kui.circuit_editor("E", {"a": 5}, "a")): raises(bad)
+kui.circuit_editor("E", {"circuit": "R1 1,1"}, changed=kui.back)
+scenes.press("F4")
+assert kui._blocks() == 0
+kui.circuit_editor("E", {}, changed=kui.back)
+scenes.press("EXE EXE EXE")
+assert kui._blocks() == 0
+errors = kui._errors()
+for i in range(250):
+  gc.threshold(2000 if i % 4 == 0 else 50000)
+  v = {"circuit": random.choice(("", scenes.RLC, scenes.AMPLIFIER))}
+  kui_pc.keys = [random.choice(ALL + [KEY_EXE] * 5 + [KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F6, KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_UP] * 3) for _ in range(250)] + [None]
+  kui.circuit_editor("E", v)
+  try: kui.run()
+  except KeyboardInterrupt: pass
+  while kui._blocks(): kui.back()
+  kui.circuit(0, 0, v["circuit"])
+gc.threshold(20000)
+assert kui._errors() == errors
+print("editor ok")
 
 # Matrices in forms
 v = {"a": [[1.0, 2.0], [3.0, 4.0]], "e": []}

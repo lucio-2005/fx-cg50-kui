@@ -1,12 +1,9 @@
 /* Circuits: circuit() draws one, and schematic() is a screen where the values of
    its parts can be changed */
-#include "module.h"
+#include "schema.h"
 #include <string.h>
-#include "circuit/circuit.h"
 
-/* Read a circuit, or raise an exception with the line of the mistake. Python
-   frees the memory when the function that called this has ended. */
-static circuit_t *get_circuit(mp_obj_t text)
+circuit_t *get_circuit(mp_obj_t text)
 {
     char const *str = mp_obj_str_get_str(text);
     circuit_t *c = m_malloc(sizeof *c);
@@ -72,7 +69,19 @@ static mp_obj_t get_value(mp_obj_t values, part_t const *p)
     return value == mp_const_none ? 0 : value;
 }
 
-static void get_type(field_t *f, part_t const *p)
+void set_value(part_t *p, char const *text)
+{
+    int n = strlen(text);
+    /* It's usually only 4.7k in a drawing */
+    if(p->kind == PART_R && n > 3 && !strcmp(text + n - 3, "ohm"))
+        n -= 3;
+    if(n > CIRCUIT_VALUE - 1)
+        n = CIRCUIT_VALUE - 1;
+    memcpy(p->value, text, n);
+    p->value[n] = 0;
+}
+
+void value_type(field_t *f, part_t const *p)
 {
     char const *unit = circuit_unit(p);
     type_read(f, eng_number(mp_obj_new_str(unit, strlen(unit))));
@@ -114,19 +123,13 @@ static void schematic_draw(ui_screen_t *base)
         mp_obj_t value = get_value(values, p);
         if(!value)
             continue;
-        get_type(&f, p);
+        value_type(&f, p);
         text = type_text(&f, value);
         char const *str = mp_obj_str_get_str(text);
         int n = strlen(str);
         if(ui_exists(id) && i == s->py.selected && n < (int)sizeof full)
             strcpy(full, str);
-        /* Resistors usually have no unit in a drawing: 4.7k */
-        if(p->kind == PART_R && n > 3 && !strcmp(str + n - 3, "ohm"))
-            n -= 3;
-        if(n > CIRCUIT_VALUE - 1)
-            n = CIRCUIT_VALUE - 1;
-        memcpy(p->value, str, n);
-        p->value[n] = 0;
+        set_value(p, str);
     }
     if(!ui_exists(id))
         return;
@@ -215,7 +218,7 @@ static int schematic_key(ui_screen_t *base, int key)
             s->editing = 0;
             return 1;
         }
-        get_type(&f, p);
+        value_type(&f, p);
         int right = type_typed(&s->edit, &f, &value);
         if(!ui_exists(id))
             return 1;
@@ -249,7 +252,7 @@ static int schematic_key(ui_screen_t *base, int key)
     part_t const *p = &c->part[selected];
     size_t length = 0;
     char const *str = "";
-    get_type(&f, p);
+    value_type(&f, p);
     mp_obj_t value = get_value(s->values, p);
     if(!value)
         return 0;
@@ -286,7 +289,7 @@ static mp_obj_t schematic(size_t n_args, mp_obj_t const *args, mp_map_t *kw_args
         mp_obj_t value = get_value(arg[2].u_obj, &c->part[i]);
         if(!value)
             continue;
-        get_type(&f, &c->part[i]);
+        value_type(&f, &c->part[i]);
         type_text(&f, value);
         if(selected < 0)
             selected = i;

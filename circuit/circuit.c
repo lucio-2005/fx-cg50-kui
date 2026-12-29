@@ -76,11 +76,12 @@ static void copy(char *to, char const *from, int max)
     to[n] = 0;
 }
 
+static char const kinds[] = "RLCVIDQMUST";
+static char const others[][8] = { "gnd", "vcc", "node", "text" };
+static char const directions[][8] = { "right", "down", "left", "up" };
+
 static char const *read_line(circuit_t *c, char const *p)
 {
-    static char const kinds[] = "RLCVIDQMUST";
-    static char const others[][8] = { "gnd", "vcc", "node", "text" };
-    static char const directions[][8] = { "right", "down", "left", "up" };
     static char const no_place[] = "a position is missing, such as 3,1";
     char text[12];
     char const *before;
@@ -151,6 +152,7 @@ static char const *read_line(circuit_t *c, char const *p)
 char const *circuit_read(circuit_t *c, char const *text, int *line)
 {
     c->parts = c->wires = 0;
+    c->marked = CIRCUIT_WIRES;
     for(*line = 1;; (*line)++)
     {
         char const *mistake = read_line(c, text);
@@ -159,6 +161,109 @@ char const *circuit_read(circuit_t *c, char const *text, int *line)
         if(!*text) return NULL;
         text++;
     }
+}
+
+/* Text that's being written. It stops at [max]. */
+typedef struct { char *text; int len, max; } output_t;
+
+static void put(output_t *o, char const *str)
+{
+    for(; *str; str++, o->len++)
+        if(o->len < o->max - 1) o->text[o->len] = *str;
+}
+
+static void put_number(output_t *o, int v)
+{
+    char digits[5];
+    int n = 4;
+    digits[4] = 0;
+    if(v < 0) put(o, "-"), v = -v;
+    do digits[--n] = '0' + v % 10, v /= 10; while(v && n);
+    put(o, digits + n);
+}
+
+static void put_place(output_t *o, int x, int y)
+{
+    put(o, " ");
+    put_number(o, x);
+    put(o, ",");
+    put_number(o, y);
+}
+
+int circuit_write(circuit_t const *c, char *text, int max)
+{
+    output_t o = { text, 0, max };
+    for(int i = 0; i < c->parts; i++)
+    {
+        part_t const *p = &c->part[i];
+        int named = p->kind < PART_GND;
+        put(&o, named ? p->name : others[p->kind - PART_GND]);
+        put_place(&o, p->x, p->y);
+        if(named)
+        {
+            put(&o, " ");
+            put(&o, directions[p->direction]);
+            if(p->option)
+            {
+                put(&o, " ");
+                put(&o, options[p->kind][p->option]);
+            }
+            if(p->flip) put(&o, " flip");
+        }
+        if(p->value[0])
+        {
+            put(&o, " ");
+            put(&o, p->value);
+        }
+        put(&o, "\n");
+    }
+    for(int i = 0; i < c->wires; i++)
+    {
+        wire_t const *w = &c->wire[i];
+        if(w->first)
+        {
+            put(&o, "wire");
+            put_place(&o, w->x1, w->y1);
+        }
+        put_place(&o, w->x2, w->y2);
+        if(w->last) put(&o, "\n");
+    }
+    if(o.len >= max) return -1;
+    text[o.len] = 0;
+    return o.len;
+}
+
+char circuit_letter(int kind)
+{
+    return kind < PART_GND ? kinds[kind] : 0;
+}
+
+void circuit_name(circuit_t const *c, part_t *p)
+{
+    p->name[0] = 0;
+    if(p->kind >= PART_GND) return;
+    for(int number = 1, used = 1; used; number++)
+    {
+        output_t o = { p->name, 1, CIRCUIT_NAME };
+        p->name[0] = kinds[p->kind];
+        put_number(&o, number);
+        p->name[o.len] = 0;
+        used = 0;
+        for(int i = 0; i < c->parts; i++) used |= !strcmp(c->part[i].name, p->name);
+    }
+}
+
+int circuit_options(int kind)
+{
+    int n = 1;
+    if(kind >= PART_GND) return 1;
+    while(n < 4 && options[kind][n][0]) n++;
+    return n;
+}
+
+char const *circuit_option(part_t const *p)
+{
+    return p->kind < PART_GND ? options[p->kind][p->option] : "";
 }
 
 char const *circuit_unit(part_t const *p)
@@ -213,7 +318,7 @@ static void set_body(part_t *p)
         [PART_C] = { 13, -8, 19, 8 }, [PART_V] = { 6, -10, 26, 10 },
         [PART_I] = { 6, -10, 26, 10 }, [PART_D] = { 10, -7, 22, 7 },
         [PART_Q] = { 6, -13, 16, 13 }, [PART_M] = { 12, -9, 32, 9 },
-        [PART_U] = { 8, -8, 44, 40 }, [PART_S] = { 6, -9, 26, 2 },
+        [PART_U] = { 8, -4, 44, 36 }, [PART_S] = { 6, -9, 26, 2 },
         [PART_T] = { 12, -1, 36, 33 }, [PART_GND] = { -7, 0, 7, 11 },
         [PART_VCC] = { -7, -8, 7, 0 }, [PART_NODE] = { -3, -3, 3, 3 },
         [PART_TEXT] = { 0, 0, 0, 0 },
@@ -398,7 +503,106 @@ void circuit_layout(circuit_t *c)
     c->all = all;
 }
 
+/* ---- changes ---- */
+
+static int same(part_t const *p, int8_t const *terminal, int x, int y)
+{
+    int tx, ty;
+    turn(p, terminal[0] * CELL, terminal[1] * CELL, &tx, &ty);
+    return tx == x * CELL && ty == y * CELL;
+}
+
+static int has_terminal(part_t const *p, int x, int y)
+{
+    int8_t const (*list)[2];
+    for(int k = 0, n = terminals(p, &list); k < n; k++)
+        if(same(p, list[k], x, y)) return 1;
+    return 0;
+}
+
+int circuit_part_at(circuit_t const *c, int x, int y)
+{
+    int best = -1, found = -1, px = x * CELL, py = y * CELL;
+    for(int i = 0; i < c->parts; i++)
+    {
+        part_t const *p = &c->part[i];
+        rect_t const *b = p->kind == PART_TEXT ? &p->value_at : &p->body;
+        if(!has_terminal(p, x, y) && (px < b->x1 - 2 || px > b->x2 + 1
+            || py < b->y1 - 2 || py > b->y2 + 1)) continue;
+        /* The one with its middle closer, if there's more than one */
+        int dx = b->x1 + b->x2 - 2 * px, dy = b->y1 + b->y2 - 2 * py;
+        int distance = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+        if(p->kind == PART_TEXT) distance = 0;
+        if(found >= 0 && distance >= best) continue;
+        best = distance;
+        found = i;
+    }
+    return found;
+}
+
+void circuit_other_end(part_t const *p, int *x, int *y)
+{
+    int8_t const (*list)[2];
+    int tx, ty;
+    *x = p->x;
+    *y = p->y;
+    if(terminals(p, &list) != 2) return;
+    turn(p, 2 * CELL, 0, &tx, &ty);
+    *x = tx / CELL;
+    *y = ty / CELL;
+}
+
+static int between(int v, int a, int b)
+{
+    return a < b ? v >= a && v <= b : v >= b && v <= a;
+}
+
+int circuit_wire_at(circuit_t const *c, int x, int y)
+{
+    for(int i = c->wires - 1; i >= 0; i--)
+    {
+        wire_t const *w = &c->wire[i];
+        if(between(x, w->x1, w->x2) && between(y, w->y1, w->y2)) return i;
+    }
+    return -1;
+}
+
+int circuit_touches(circuit_t const *c, int x, int y)
+{
+    for(int i = 0; i < c->parts; i++)
+        if(has_terminal(&c->part[i], x, y) || (c->part[i].kind == PART_NODE
+            && c->part[i].x == x && c->part[i].y == y)) return 1;
+    return circuit_wire_at(c, x, y) >= 0;
+}
+
+void circuit_remove_part(circuit_t *c, int i)
+{
+    c->parts--;
+    memmove(&c->part[i], &c->part[i + 1], (c->parts - i) * sizeof c->part[0]);
+}
+
+void circuit_remove_wire(circuit_t *c, int i)
+{
+    /* What's before and after it become separate wires */
+    if(!c->wire[i].first) c->wire[i - 1].last = 1;
+    if(!c->wire[i].last) c->wire[i + 1].first = 1;
+    c->wires--;
+    memmove(&c->wire[i], &c->wire[i + 1], (c->wires - i) * sizeof c->wire[0]);
+}
+
+int circuit_connect(circuit_t *c, int x1, int y1, int x2, int y2, int horizontal)
+{
+    int x = horizontal ? x2 : x1, y = horizontal ? y1 : y2;
+    int first = x != x1 || y != y1, second = x != x2 || y != y2;
+    if(c->wires + first + second > CIRCUIT_WIRES) return 0;
+    if(first) c->wire[c->wires++] = (wire_t){ x1, y1, x, y, 1, !second };
+    if(second) c->wire[c->wires++] = (wire_t){ x, y, x2, y2, !first, 1 };
+    return 1;
+}
+
 /* ---- drawing ---- */
+
+#define SELECTED RGB(0, 8, 31)
 
 typedef struct {
     part_t const *p;
@@ -632,9 +836,9 @@ static void draw_part(pen_t const *pen)
         line(pen, 0, 0, 8, 0);
         line(pen, 0, 32, 8, 32);
         line(pen, 44, 16, 48, 16);
-        PATH(pen, 0, 0, 8,-8, 8,40, 44,16, 8,-8);
-        sign(pen, 15, 5, 0);
-        sign(pen, 15, 27, 1);
+        PATH(pen, 0, 0, 8,-4, 8,36, 44,16, 8,-4);
+        sign(pen, 14, 6, 0);
+        sign(pen, 14, 26, 1);
         break;
     case PART_S:
         line(pen, 0, 0, 5, 0);
@@ -674,13 +878,6 @@ static void draw_part(pen_t const *pen)
         line(pen, -7, -8, 7, -8);
         break;
     }
-}
-
-static int same(part_t const *p, int8_t const *terminal, int x, int y)
-{
-    int tx, ty;
-    turn(p, terminal[0] * CELL, terminal[1] * CELL, &tx, &ty);
-    return tx == x * CELL && ty == y * CELL;
 }
 
 /* Is something connected here? Lines that only cross aren't. */
@@ -730,13 +927,14 @@ void circuit_draw(circuit_t const *c, int x, int y, int color, int selected,
     for(int i = 0; i < c->wires; i++)
     {
         wire_t const *w = &c->wire[i];
+        pen.color = i >= c->marked ? SELECTED : color;
         grid_line(&pen, w->x1 * CELL, w->y1 * CELL, w->x2 * CELL, w->y2 * CELL);
     }
     for(int i = 0; i < c->parts; i++)
     {
         part_t const *p = &c->part[i];
         pen.p = p;
-        pen.color = i == selected ? RGB(0, 8, 31) : color;
+        pen.color = i == selected ? SELECTED : color;
         draw_part(&pen);
         label(&pen, &p->name_at, p->name);
         label(&pen, &p->value_at, p->value);
