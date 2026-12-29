@@ -62,7 +62,7 @@ kui.form("RECIPE", (
 ), values)
 ```
 
-`kui.form(title, fields, values, changed=None, fkeys=())` opens a screen with fields that read and change a dictionary. Each field is `(label, key, type)`, for `values[key]`, or `(label, function)` for a button. If the dictionary doesn't have a value, it gets an empty one. `changed(key)` is called after each change.
+`kui.form(title, fields, values, changed=None, fkeys=(), find=None)` opens a screen with fields that read and change a dictionary. Each field is `(label, key, type)`, for `values[key]`, or `(label, function)` for a button. If the dictionary doesn't have a value, it gets an empty one. `changed(key)` is called after each change.
 
 | Type | How to change it |
 |-|-|
@@ -70,9 +70,38 @@ kui.form("RECIPE", (
 | `int`, `float` | The same. Mistakes show a message |
 | `bool` | F1 is on and F2 is off, or press EXE |
 | A list of strings | F1 to F6 if there are up to 6, or left and right |
+| `kui.number("V")`, `kui.phasor("V")` | Numbers with prefixes and calculations, see [below](#engineering) |
 | Two functions, `(format, parse)` | Like text. `format(value)` returns the text to show, and `parse(text)` returns the value. If it raises an exception, its message is shown |
 
 EXE confirms and EXIT cancels. In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`examples/form.py`](examples/form.py).
+
+### Engineering
+
+```python
+values = {"r": 4700, "c": 100e-9}
+def frequency(): return 1 / (2 * math.pi * values["r"] * values["c"])
+
+kui.form("RC FILTER", (
+    ("R", "r", kui.number("ohm")),
+    ("C", "c", kui.number("F")),
+    ("Cutoff", frequency, kui.number("Hz")),
+), values)
+```
+
+`kui.number(unit="", digits=4)` is a type for fields and `kui.ask`. It shows values such as `4.7kohm`, and you can type:
+
+- prefixes, such as `4.7k`, `4k7` or `100n`. They're on F1 to F6
+- calculations, such as `2*pi*50` or `1/(3+sqrt(2))`, with the keys of the calculator. There are `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `log`, `ln`, `exp` and `abs`. Angles are in radians, or in degrees with `sin(30deg)`
+
+A product without a sign goes first, so `1/2pi` is `1/(2*pi)`.
+
+`kui.phasor(unit="", digits=4, polar=False)` is the same for complex numbers. You can type `25+j50`, or `10<45` for a magnitude and an angle in degrees, and `polar` chooses how they're shown.
+
+**Results:** a field with a function instead of a key, such as the cutoff above, shows what the function returns, and is updated after each change. If there's an error in it, such as a division by zero, it shows `-`.
+
+**Finding any value:** with `find=function` in `kui.form`, F1 marks a number as the unknown. From then on, `function(key)` calculates it after each change of the others. See [`examples/rcfilter.py`](examples/rcfilter.py).
+
+`kui.evaluate(text)` calculates a text, and `kui.si(value, digits=4, unit="", short=False)` writes a number with a prefix, such as `"3.142kV"`. `short` leaves out zeros at the end.
 
 ### Lists
 
@@ -154,8 +183,6 @@ At the cursor, it shows the impedance, the reflection coefficient, the SWR and t
 
 The keys are the same as for other graphs, except that `+` and `-` zoom in both directions. On the Smith chart, F3 changes between the impedance grid, the admittance grid and both, and F4 draws the circle with the same SWR as the cursor. See [`examples/charts.py`](examples/charts.py).
 
-`kui.si(value, digits=4, unit="")` returns text with a prefix, such as `"3.142kV"`.
-
 ### Files
 
 A name without `/` at the start is in the folder of the program that uses it, so each program keeps its files next to it. `/name` is in the calculator's top folder.
@@ -228,7 +255,7 @@ On the calculator, copy `kui.mpy` and the Python files in `tests`, and open `tes
 
 | File | |
 |-|-|
-| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c) | The functions for Python |
+| [`module.c`](module.c), [`form.c`](form.c), [`dialog.c`](dialog.c), [`files.c`](files.c), [`graph.c`](graph.c), [`eng.c`](eng.c) | The functions for Python |
 | [`core`](core) | The interface: theme, fonts and drawing |
 | [`plot`](plot) | Graphs |
 | [`tex`](tex) | Formulas |

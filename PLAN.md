@@ -156,10 +156,9 @@ Target: about 20 kB.
       signal picker
 - [x] **2c. Engineering:** logarithmic axes and second vertical axis, also for
       Bode plots
-- [ ] Polar graphs (written, not yet tested on the calculator)
-- [ ] **2d. Smith chart:** impedance and admittance grids, points and curves,
-      SWR circle, readout of Z, reflection coefficient and SWR (written, not yet
-      tested on the calculator)
+- [x] Polar graphs
+- [x] **2d. Smith chart:** impedance and admittance grids, points and curves,
+      SWR circle, readout of Z, reflection coefficient and SWR
 - [x] Speed on the calculator: 2 curves of 1000 points take 100 ms, and moving
       the cursor 26 ms. `fastfp.c` isn't needed for now
 - [x] Reads Python's `array('d')` directly, without copying it
@@ -172,6 +171,8 @@ moving along a transmission line on the Smith chart.
 load), and it does everything `spiceplot.py` does today.
 
 ## Stage 3: eng
+
+Written and tested on a computer, not yet on the calculator.
 
 Target: about 10 kB.
 

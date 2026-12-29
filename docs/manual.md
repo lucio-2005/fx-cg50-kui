@@ -98,8 +98,9 @@ The file is next to the program. `finally` also saves it if AC/ON is pressed. On
 - `draw` is called often, so do long calculations before opening the screen.
 - For something slow, call `kui.progress(percent, "Text")` regularly. EXIT then stops it with `kui.Cancel`, which goes back to the screen if you don't catch it.
 - AC/ON always stops the program.
+- `kui.number("V")` instead of `float` lets you type `4.7k` or `2*pi*50`, and shows the unit.
 - `kui.plot("SINE", (0, 10), [("sin", math.sin)])` opens a graph with a cursor and zoom. It can also show lists of values.
 - `kui.timer(1000, function)` calls a function every second while the screen on top is visible.
 - Windows can open other windows, but only a few inside each other: the calculator has little memory for this.
 
-More examples are in [`examples`](../examples): [`flash.py`](../examples/flash.py) shows flashcards from a text file, [`list.py`](../examples/list.py) has lists and windows, [`plots.py`](../examples/plots.py) has graphs, [`charts.py`](../examples/charts.py) has Smith charts and polar graphs, and [`sketch.py`](../examples/sketch.py) draws freely.
+More examples are in [`examples`](../examples): [`flash.py`](../examples/flash.py) shows flashcards from a text file, [`list.py`](../examples/list.py) has lists and windows, [`plots.py`](../examples/plots.py) has graphs, [`charts.py`](../examples/charts.py) has Smith charts and polar graphs, [`rcfilter.py`](../examples/rcfilter.py) has units, results and a value to find, and [`sketch.py`](../examples/sketch.py) draws freely.

@@ -3,7 +3,7 @@
 kui is an interface library for Python on the CASIO fx-CG 50 calculator (SH4 processor, 396×224 screen). It's a native MicroPython module, written in C for PythonExtra+.
 
 - `PLAN.md` has the goals, the stages and what's done. Work on one part of a stage at a time, and tick it when it works on the calculator.
-- `module.c`, `form.c`, `dialog.c`, `files.c` and `graph.c` have the functions for Python. `core` is the interface, `plot` draws graphs, `tex` draws formulas and `port` connects kui to the machine.
+- `module.c`, `form.c`, `dialog.c`, `files.c`, `graph.c` and `eng.c` have the functions for Python. `core` is the interface, `plot` draws graphs, `tex` draws formulas and `port` connects kui to the machine.
 - Build with `./build.sh` (Docker), or `make` with the fxSDK. This makes `kui.mpy`. Warnings are errors.
 - Test with `tests/pc/run.sh`, which runs kui on a computer with checks for memory errors. After changing how something looks, look at the pictures from `run.sh pictures <name>`, then run `run.sh expected`.
 - Then ask the user to open `tests/test_kui.py` on the calculator. Don't say that something works there because it works on a computer.
@@ -34,7 +34,7 @@ Only functions in these files and in `port/libc.c` exist.
 - The interface looks like CASIO's applications and uses Terminus Bold everywhere. Positions are in the 384×216 area of `core/ui.h`.
 - PythonExtra+ opens a program by importing it, so `__name__` is never `"__main__"`. Examples call `main()` directly.
 - PythonExtra+ doesn't have all of MicroPython: there's no `os`, `json`, `sys.platform` or `math.log10`, for example. `run.sh` builds a Python with the same features from `ports/sh/mpconfigport.h`, and adds only `os` for the tests.
-- C can't catch Python exceptions. Where that's needed, there are small functions in Python inside `form.c`, `dialog.c`, `files.c` and `graph.c`.
+- C can't catch Python exceptions. Where that's needed, there are small functions in Python inside `form.c`, `dialog.c`, `files.c`, `graph.c` and `eng.c`. Don't use recursion there, as nothing checks the stack.
 - Writing files wears out the flash memory. Never write in a loop, a timer or after each key; write once at the end, and only if something changed.
 - Don't use JustUI or copy code from cgkit.
 - New third-party code goes in `THIRD-PARTY.md`.
