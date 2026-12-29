@@ -71,7 +71,7 @@ kui.form("RECIPE", (
 | `bool` | F1 is on and F2 is off, or press EXE |
 | A list of strings | F1 to F6 if there are up to 6, or left and right |
 | `kui.number("V")`, `kui.phasor("V")` | Numbers with prefixes and calculations, see [below](#engineering) |
-| Two functions, `(format, parse)` | Like text. `format(value)` returns the text to show, and `parse(text)` returns the value. If it raises an exception, its message is shown |
+| Two functions, `(format, parse)` | Like text. `format(value)` returns the text to show, and `parse(text)` returns the value. If it raises an exception, its message is shown. With a unit as a third value, it's typed like `kui.number` |
 
 EXE confirms and EXIT cancels. In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`examples/form.py`](examples/form.py).
 
@@ -90,7 +90,7 @@ kui.form("RC FILTER", (
 
 `kui.number(unit="", digits=4)` is a type for fields and `kui.ask`. It shows values such as `4.7kohm`, and you can type:
 
-- prefixes, such as `4.7k`, `4k7` or `100n`. They're on F1 to F6
+- prefixes, such as `4.7k`, `4k7` or `100n`. F1 and F2 change the prefix of the number at the cursor, and show what it becomes, such as `nF` and `uF`
 - calculations, such as `2*pi*50` or `1/(3+sqrt(2))`, with the keys of the calculator. There are `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `log`, `ln`, `exp` and `abs`. Angles are in radians, or in degrees with `sin(30deg)`
 
 A product without a sign goes first, so `1/2pi` is `1/(2*pi)`.

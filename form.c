@@ -11,7 +11,7 @@ typedef struct {
     mp_obj_t label;
     mp_obj_t key;               /* or the function of a button or result */
     mp_obj_t type;
-    int number;                 /* type numbers, with CUSTOM */
+    char const *unit;           /* with CUSTOM: NULL if it isn't a number */
 } field_t;
 
 typedef struct {
@@ -52,7 +52,7 @@ static int get_field(mp_obj_t fields, int i, field_t *f)
         return n;
 
     f->type = field[2];
-    f->number = 0;
+    f->unit = NULL;
     int calculated = mp_obj_is_true(call1(callable, f->key));
     if(f->type == type_str) f->kind = TEXT;
     else if(f->type == type_int) f->kind = INT;
@@ -69,8 +69,9 @@ static int get_field(mp_obj_t fields, int i, field_t *f)
             mp_raise_ValueError(MP_ERROR_TEXT("need functions format and parse"));
         for(size_t k = 0; f->kind == CHOICE && k < options; k++)
             mp_obj_str_get_str(option[k]);
-        /* A third value is for typing calculations */
-        f->number = options == 3 && mp_obj_is_true(option[2]);
+        /* A third value is for typing numbers with this unit */
+        if(f->kind == CUSTOM && options == 3)
+            f->unit = mp_obj_str_get_str(option[2]);
     }
     if(calculated)
         f->kind = RESULT;
@@ -268,7 +269,22 @@ static void store(form_t *s, field_t const *f, mp_obj_t value)
 static int edit_kind(field_t const *f)
 {
     return f->kind == INT ? UI_EDIT_INT : f->kind == DECIMAL ? UI_EDIT_DECIMAL :
-        f->number ? UI_EDIT_NUMBER : UI_EDIT_TEXT;
+        f->unit ? UI_EDIT_NUMBER : UI_EDIT_TEXT;
+}
+
+/* Start typing. The unit of a number is separate from its text. */
+static int edit_start(ui_edit_t *e, char const *text, int length,
+    field_t const *f)
+{
+    if(f->unit) {
+        int n = strlen(f->unit);
+        if(n && length >= n && !memcmp(text + length - n, f->unit, n))
+            length -= n;
+        while(length && text[length - 1] == ' ')
+            length--;
+        ui_edit_unit(e, f->unit);
+    }
+    return ui_edit_start(e, text, length, edit_kind(f));
 }
 
 /* Start typing, from the current value or from nothing */
@@ -283,7 +299,7 @@ static int start(form_t *s, field_t const *f, int empty)
         if(!ui_exists(id))
             return 0;
     }
-    if(!ui_edit_start(&s->edit, text, length, edit_kind(f))) {
+    if(!edit_start(&s->edit, text, length, f)) {
         message(s, "Too long to change here");
         return 0;
     }
@@ -300,16 +316,11 @@ static void finish(form_t *s, field_t const *f, int move, int n)
     size_t size;
 
     /* If nothing changed, keep the value: its text may be rounded */
-    if(s->old) {
-        mp_obj_t before = get_text(s->values, f);
-        if(!ui_exists(id))
-            return;
-        if(mp_obj_is_true(mp_binary_op(MP_BINARY_OP_EQUAL, before, text))) {
-            s->editing = 0;
-            if(s->py.selected + move >= 0 && s->py.selected + move < n)
-                s->py.selected += move;
-            return;
-        }
+    if(s->old && !s->edit.modified) {
+        s->editing = 0;
+        if(s->py.selected + move >= 0 && s->py.selected + move < n)
+            s->py.selected += move;
+        return;
     }
     if(f->kind != TEXT) {
         mp_obj_t args[2] = { f->type, text };
@@ -586,7 +597,7 @@ static mp_obj_t ask(size_t n_args, mp_obj_t const *args)
         text = get_text(s.form.values, &f);
     }
     char const *str = mp_obj_str_get_data(text, &length);
-    if(!ui_edit_start(&s.form.edit, str, length, edit_kind(&f)))
+    if(!edit_start(&s.form.edit, str, length, &f))
         mp_raise_ValueError(MP_ERROR_TEXT("too long"));
     if(f.kind == TEXT)
         s.form.edit.alpha = 2;

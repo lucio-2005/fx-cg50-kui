@@ -44,7 +44,7 @@ if len(sys.argv) > 2 and sys.argv[1] == "pictures":
   for i in range(4): kui_pc.keys += [KEY_EXE, KEY_EXIT, KEY_DOWN]
   kui_pc.keys += [KEY_EXIT]
   import charts
-  kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_DOT, KEY_2, KEY_F2, KEY_EXE, KEY_EXIT]
+  kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_DOT, KEY_2, KEY_F1, KEY_F1, KEY_F1, KEY_EXE, KEY_EXIT]
   import rcfilter
   kui.delete(sketch.__file__.replace("sketch.py", "sketch.set"))
   sys.exit()
@@ -796,7 +796,22 @@ for i in range(3000):
 # Typing them in a form
 log = []
 num = kui.number("ohm")
-assert type_in(num, 0, "4 DOT 7 F5 EXE") == 4700 and type_in(num, 0, "1 0 0 F2 EXE") == 1e-7
+assert type_in(num, 0, "4 DOT 7 F2 EXE") == 4700 and type_in(num, 0, "1 0 0 F1 F1 F1 EXE") == 1e-7
+# F1 and F2 go through p n u m - k M G, and around
+up = ["1"] + ["1" + c for c in "kMGpnum"] + ["1"]
+for i, s in enumerate(up): assert type_in(num, 0, "1 " + "F2 " * i + "EXE") == E(s), s
+for i, s in enumerate(up): assert type_in(num, 0, "1 " + "F1 " * (8 - i) + "EXE") == E(s), s
+# The number at the cursor, also in the middle, in 4k7 and in calculations
+for keys, s in (("4 7 LEFT F2", "47k"), ("4 F2 7 F2", "4M7"), ("4 F2 7 LEFT F1", "47"), ("2 MUL 3 F1", "2*3m"),
+    ("2 MUL 3 LEFT LEFT F1", "2m*3"), ("2 F1 ADD 3 F2 LEFT LEFT LEFT F1", "2u+3k"), ("LEFTP 2 RIGHTP F2", "(2)"),
+    ("F1 2", "2"), ("2 SHIFT EXP F2", "2pi"), ("1 EXP 3 F2", "1e3k"),
+    ("SHIFT SQUARE 4 F1 RIGHTP", "sqrt(4m)"), ("5 F2 5 DEL", "5k")):
+  assert type_in(num, 0, keys + " EXE") == E(s), (keys, s)
+# The unit isn't part of the text, so prefixes can be changed in an old value
+assert type_in(num, 4700, "EXE F2 EXE") == 4.7e6 and type_in(num, 4700, "EXE DEL DEL EXE") == 4
+assert type_in(kui.phasor("V"), 3 + 4j, "EXE F1 EXE") == 3 + .004j
+assert type_in(kui.number("dB"), 3, "EXE F1 F2 1 EXE") == 31
+assert type_in(num, 0, "1 ALPHA F2 F2 EXE") == 1e6
 assert type_in(num, 0, "SHIFT SQUARE 1 6 RIGHTP EXE") == 4 and type_in(num, 0, "3 SQUARE EXE") == 9
 assert type_in(num, 0, "2 SHIFT EXP EXE") == 2 * math.pi and type_in(num, 0, "LOG 1 0 0 RIGHTP EXE") == 2
 assert type_in(num, 0, "2 ALPHA FRAC EXE") == 2e9 and type_in(num, 0, "1 EXP NEG 3 EXE") == .001
@@ -809,7 +824,7 @@ assert type_in(num, 1234.56789, "EXE EXE") == 1234.56789 and log == []
 assert type_in(float, 1 / 3, "EXE EXE") == 1 / 3
 kui_pc.keys = [KEY_EXE]
 assert kui.ask("R?", num, 1234.56789) == 1234.56789
-kui_pc.keys = [KEY_4, KEY_F5, KEY_7, KEY_EXE]
+kui_pc.keys = [KEY_4, KEY_F2, KEY_7, KEY_EXE]
 assert kui.ask("R?", num) == 4700
 
 # The unknown follows the others, until it's typed
@@ -846,7 +861,7 @@ scenes.press("F1")
 assert kui._blocks() == 0
 raises(lambda: kui.ask("x", kui.back), TypeError)
 errors = kui._errors()
-kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_F2, KEY_EXE, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_EXIT]
+kui_pc.keys = [KEY_F1, KEY_DOWN, KEY_2, KEY_F1, KEY_F1, KEY_F1, KEY_EXE, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_DOWN, KEY_EXE, KEY_LEFT, KEY_EXIT, KEY_EXIT]
 import rcfilter
 assert kui_pc.keys == [] and kui._blocks() == 0 and kui._errors() == errors
 v = rcfilter.values

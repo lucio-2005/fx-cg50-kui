@@ -95,8 +95,8 @@ def ohm(keys):
     kui._draw()
     kui.back()
   return draw
-NUMBERS = [ohm(k) for k in ("", "DOWN DOWN F1 UP 2 DOT 2 F5 EXE",
-  "SHIFT SQUARE 2 RIGHTP MUL SHIFT EXP F3", "DOWN 1 LEFTP EXE", "UP UP")]
+NUMBERS = [ohm(k) for k in ("", "DOWN DOWN F1 UP 2 DOT 2 F2 EXE",
+  "SHIFT SQUARE 2 RIGHTP MUL SHIFT EXP MUL 3 F1", "DOWN EXE", "DOWN 1 LEFTP EXE", "UP UP")]
 
 def pick(items, keys):
   def draw():

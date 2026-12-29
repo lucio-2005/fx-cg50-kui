@@ -1,6 +1,6 @@
 # RC low-pass filter. Copy this file and kui.mpy to the calculator, then open
-# this one. Type values like 4.7k, 100n or 2*pi*50, and press F1 on the value
-# that you want to find.
+# this one. Type values such as 4.7 or 2*pi*50, and change their prefix with F1
+# and F2. Before typing, F1 marks the value that you want to find.
 import kui
 import math
 from array import array

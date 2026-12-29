@@ -149,7 +149,7 @@ static void start_code(void)
         "   if abs(x.imag)>1e-12*abs(x):raise ValueError('This must be a real number')\n"
         "   x=x.real\n"
         "  return x\n"
-        " return lambda v:si(v,digits,unit,True),parse,True\n"
+        " return lambda v:si(v,digits,unit,True),parse,unit\n"
         "def phasor(unit='',digits=4,polar=False):\n"
         " def show(v):\n"
         "  v=complex(v)\n"
@@ -163,7 +163,7 @@ static void start_code(void)
         "  t='j'+si(abs(x),digits,'',True)+e\n"
         "  if x<0:t='-'+t\n"
         "  return si(r,digits,'',True)+('+' if x>0 else '')+t if r else t\n"
-        " return show,lambda t:complex(evaluate(t,unit)),True\n";
+        " return show,lambda t:complex(evaluate(t,unit)),unit\n";
     if(code_dict)
         return;
     mp_obj_t dict = mp_obj_new_dict(20);
