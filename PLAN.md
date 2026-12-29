@@ -210,6 +210,7 @@ Target: about 15 kB.
       linear systems, real or complex, up to about 100x100
 - [ ] Small results drawn as formulas, large ones in the grid
 - [ ] CSV import and export
+- [ ] Matrices as fields of a form, which open in the editor
 
 **Demo:** solve a linear system.
 

@@ -39,6 +39,7 @@ kui.form("RECIPE", (
 | `bool` | F1 is on and F2 is off, or press EXE |
 | A list of strings | F1 to F6 if there are up to 6, or left and right |
 | `kui.number("V")`, `kui.phasor("V")` | Numbers with prefixes and calculations, see [below](#numbers-and-formulas) |
+| `[float]`, `[kui.phasor()]` | A matrix, as a list of rows. EXE opens it in a [table](#tables), and a small one is drawn under the fields. The type of its cells is in the list |
 | Two functions, `(format, parse)` | Like text. `format(value)` returns the text to show, and `parse(text)` returns the value. If it raises an exception, its message is shown. With a unit as a third value, it's typed like `kui.number`, and `parse` gets a text for `kui.evaluate`, such as `(2*pi )*1k` |
 
 EXE confirms and EXIT cancels. A field with a function instead of a key is a result, which follows the other values.
@@ -134,7 +135,19 @@ Cells with `None` are empty. See [`matrix.py`](../examples/tbox/matrix.py).
 
 ## Matrices
 
-A matrix is a list of rows, with real or complex numbers, and a vector is a list of numbers.
+A matrix is a list of rows, with real or complex numbers, and a vector is a list of numbers. In a form, choose a matrix with EXE to change it:
+
+![Form with two matrices and a result, which is drawn under them](pictures/matrix.png)
+
+```python
+values = {"a": [[2, 1], [1, -3]]}
+kui.form("MATRICES", (
+    ("A", "a", [float]),
+    ("Inverse", lambda: kui.mat_inv(values["a"]), [float]),
+), values)
+```
+
+A result can be a matrix too. It's `-` when it can't be calculated.
 
 | Function | Result |
 |-|-|

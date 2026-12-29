@@ -55,7 +55,7 @@ The example is a demo of what kui can do, in the form of an app for electronics.
 | [Stopwatch](examples/tbox/timer.py) | Time and laps | A screen that changes by itself |
 | [Sketch](examples/tbox/sketch.py) | Draws with the arrows | Free drawing, choosing and saving files |
 | [Notes](examples/tbox/notes.py) | Your notes and the results of the other tools | Lists and questions |
-| [Matrix](examples/tbox/matrix.py) | A linear system, and a list of parts | Tables, matrices, CSV files |
+| [Matrix](examples/tbox/matrix.py) | Operations with two matrices, and a list of parts | Matrices in a form, tables, CSV files |
 | [Set up](examples/tbox/setup.py) | Digits, complex numbers and more | Every type of field |
 
 [`toolbox.py`](examples/toolbox.py) is the menu, and [`shared.py`](examples/tbox/shared.py) has what the tools have in common.
