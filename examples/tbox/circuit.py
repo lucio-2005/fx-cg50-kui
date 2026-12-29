@@ -1,9 +1,22 @@
-# Simulates a circuit with SPICE. This also needs spice.mpy next to kui.mpy, from
-# https://github.com/lucio-2005/fx-cg50-spice
+# A circuit whose values can be changed, and its simulation with SPICE. That needs
+# spice.mpy next to kui.mpy, from https://github.com/lucio-2005/fx-cg50-spice
 import kui
-from tbox import shared
 
-values = {"r": 100, "l": 10e-3, "c": 1e-6}
+# One line for each part: name, position on the grid, direction and value. The
+# values of the parts in the dictionary are written by kui.
+CIRCUIT = """
+V1 1,1 down pulse 5V
+wire 1,1 2,1
+R1 2,1 right
+wire 4,1 5,1
+L1 5,1 right
+wire 7,1 10,1
+C1 9,1 down
+node 10,1 out
+wire 1,3 9,3
+gnd 5,3
+"""
+values = {"R1": 100, "L1": 10e-3, "C1": 1e-6}
 
 NETLIST = """RLC circuit
 v1 in 0 ac 1 pulse(0 5 0 1u)
@@ -23,21 +36,18 @@ def frequency(p):
     ("Phase", p["vp(out)"], "deg")), "f", "Hz", "x")
 
 def simulate():
-  # This is here and not at the top, as the other tools don't need it
+  # This is here and not at the top, as the drawing doesn't need it
   try: import spice
   except ImportError:
     kui.message("This needs spice.mpy, next to kui.mpy")
     return
   # EXIT cancels it, and mistakes in the circuit appear in a message
-  results = spice.run(NETLIST % (values["r"], values["l"], values["c"]), kui.progress)
+  results = spice.run(NETLIST % (values["R1"], values["L1"], values["C1"]), kui.progress)
   # SPICE chooses the order of the analyses, so look for them by their x axis
   plots = {p.sweep: p for p in results}
   kui.pick("RESULTS", ("Step response", "Frequency response"), lambda i:
     frequency(plots["frequency"]) if i else step(plots["time"]))
 
 def open():
-  kui.form("RLC CIRCUIT", (
-    ("R", "r", shared.number("ohm")),
-    ("L", "l", shared.number("H")),
-    ("C", "c", shared.number("F")),
-    ("Simulate", simulate)), values)
+  # Arrows: choose a part   EXE: change its value
+  kui.schematic("RLC CIRCUIT", CIRCUIT, values, None, (("RUN", simulate),))
