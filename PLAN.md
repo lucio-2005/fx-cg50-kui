@@ -76,7 +76,7 @@ fx-cg50-kui/
   matrix/      grid editor; matmath.c has only the maths
   circuit/     parts and wiring
   port/        port_mpy.c for the calculator, port_pc.c for a computer
-  examples/    one per stage
+  examples/    one app that uses everything
   tests/       for the calculator; tests/pc runs everything on a computer
   docs/        manual, functions, pictures
 ```
@@ -102,7 +102,7 @@ Commits follow the same rules as the other repositories.
 - [x] `tests/test_kui.py` on the calculator: all passed. `kui.mpy` loads in
       148 ms and uses 42 kB. A page of formulas takes 14 ms to draw and 10 ms
       to show
-- [x] `examples/first.py` on the calculator
+- [x] First example on the calculator
 
 **Finished when**, on the calculator:
 - `test_kui.py` ends with "all passed": the same pixels as on the computer, and

@@ -7,6 +7,7 @@ kui is an interface library for Python on the CASIO fx-CG 50 calculator (SH4 pro
 - Build with `./build.sh` (Docker), or `make` with the fxSDK. This makes `kui.mpy`. Warnings are errors.
 - Test with `tests/pc/run.sh`, which runs kui on a computer with checks for memory errors. After changing how something looks, look at the pictures from `run.sh pictures <name>`, then run `run.sh expected`.
 - `docs/reference.md` describes every function for Python. Update it with them. `tools/pictures.py` makes the pictures of the README from the examples.
+- `examples` is one app, the toolbox. Show new functions in one of its tools, or in a new one, and don't add separate examples.
 - Then ask the user to open `tests/test_kui.py` on the calculator. Don't say that something works there because it works on a computer.
 
 ## Read first
@@ -34,7 +35,7 @@ Only functions in these files and in `port/libc.c` exist.
 - The processor has no FPU. Prefer integers to floats, and calculate each curve only once for each view.
 - In typed formulas, nothing may touch a line: `tests/pc/formula.c` checks it. Letters are in the middle of their row or box, with the same space over and under them.
 - The interface looks like CASIO's applications and uses Terminus Bold everywhere. Positions are in the 384×216 area of `core/ui.h`.
-- PythonExtra+ opens a program by importing it, so `__name__` is never `"__main__"`. Examples call `main()` directly.
+- PythonExtra+ opens a program by importing it, so `__name__` is never `"__main__"`. Examples run directly.
 - PythonExtra+ doesn't have all of MicroPython: there's no `os`, `json`, `sys.platform` or `math.log10`, for example. `run.sh` builds a Python with the same features from `ports/sh/mpconfigport.h`, and adds only `os` for the tests.
 - C can't catch Python exceptions. Where that's needed, there are small functions in Python inside `form.c`, `dialog.c`, `files.c`, `graph.c` and `eng.c`. Don't use recursion there, as nothing checks the stack.
 - Writing files wears out the flash memory. Never write in a loop, a timer or after each key; write once at the end, and only if something changed.
