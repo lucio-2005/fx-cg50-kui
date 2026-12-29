@@ -187,6 +187,15 @@ Target: about 10 kB.
 **Finished when** results agree with the computer for thousands of random
 values, including very large and very small ones.
 
+### Typing formulas
+
+Written and tested on a computer, not yet on the calculator.
+
+- [ ] Fractions, powers, roots and x10 look like in CASIO's applications while
+      they're typed, with the same space everywhere
+- [ ] Fields grow when a formula needs more space, and scroll if it's too large
+- [ ] The prefix is next to the unit, and F5 and F6 change it
+
 ## Stage 4: matrix
 
 Target: about 15 kB.

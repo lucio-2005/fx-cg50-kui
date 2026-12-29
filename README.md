@@ -71,7 +71,7 @@ kui.form("RECIPE", (
 | `bool` | F1 is on and F2 is off, or press EXE |
 | A list of strings | F1 to F6 if there are up to 6, or left and right |
 | `kui.number("V")`, `kui.phasor("V")` | Numbers with prefixes and calculations, see [below](#engineering) |
-| Two functions, `(format, parse)` | Like text. `format(value)` returns the text to show, and `parse(text)` returns the value. If it raises an exception, its message is shown. With a unit as a third value, it's typed like `kui.number` |
+| Two functions, `(format, parse)` | Like text. `format(value)` returns the text to show, and `parse(text)` returns the value. If it raises an exception, its message is shown. With a unit as a third value, it's typed like `kui.number`, and `parse` gets a text for `kui.evaluate`, such as `(2*pi )*1k` |
 
 EXE confirms and EXIT cancels. In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`examples/form.py`](examples/form.py).
 
@@ -90,18 +90,22 @@ kui.form("RC FILTER", (
 
 `kui.number(unit="", digits=4)` is a type for fields and `kui.ask`. It shows values such as `4.7kohm`, and you can type:
 
-- prefixes, such as `4.7k`, `4k7` or `100n`. F1 and F2 change the prefix of the number at the cursor, and show what it becomes, such as `nF` and `uF`
-- calculations, such as `2*pi*50` or `1/(3+sqrt(2))`, with the keys of the calculator. There are `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `log`, `ln`, `exp` and `abs`. Angles are in radians, or in degrees with `sin(30deg)`
+- the prefix with F5 and F6, which go down and up through p, n, u, m, none, k, M and G. It's next to the unit, and it's for the whole field
+- formulas with the calculator's keys, which look like in its own applications: fractions, powers, roots, `×10` with an exponent, `e` with an exponent, π, `sin`, `cos`, `tan`, `log`, `ln` and the functions over them. Angles are in radians, or in degrees with `sin(30deg)`
 
-A product without a sign goes first, so `1/2pi` is `1/(2*pi)`.
+The arrows go through all parts of a formula, and up and down also change between the parts of a fraction. The field grows when a formula needs more space. DEL goes into a structure before deleting what's in it, and deletes the structure when it's empty. Up to 6 structures can be inside of each other.
 
-`kui.phasor(unit="", digits=4, polar=False)` is the same for complex numbers. You can type `25+j50`, or `10<45` for a magnitude and an angle in degrees, and `polar` chooses how they're shown.
+Fields with the type `float` work in the same way, without a unit and prefix.
+
+A product without a sign goes first, so `1÷2π` is `1÷(2π)`.
+
+`kui.phasor(unit="", digits=4, polar=False)` is the same for complex numbers. You can type `25+j50`, or `10∠45` for a magnitude and an angle in degrees with SHIFT and X,θ,T, and `polar` chooses how they're shown.
 
 **Results:** a field with a function instead of a key, such as the cutoff above, shows what the function returns, and is updated after each change. If there's an error in it, such as a division by zero, it shows `-`.
 
 **Finding any value:** with `find=function` in `kui.form`, F1 marks a number as the unknown. From then on, `function(key)` calculates it after each change of the others. See [`examples/rcfilter.py`](examples/rcfilter.py).
 
-`kui.evaluate(text)` calculates a text, and `kui.si(value, digits=4, unit="", short=False)` writes a number with a prefix, such as `"3.142kV"`. `short` leaves out zeros at the end.
+`kui.evaluate(text)` calculates a text such as `1/(2*pi*sqrt(4.7k))`, `10<45` or `2^3`, and `kui.si(value, digits=4, unit="", short=False)` writes a number with a prefix, such as `"3.142kV"`. `short` leaves out zeros at the end.
 
 ### Lists
 
