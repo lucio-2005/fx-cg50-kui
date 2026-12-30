@@ -44,7 +44,8 @@ PIECES = (r"\frac", r"\sqrt", "[", "]", "{", "}", "{", "}", "^", "_", r"\left(",
 gc.threshold(2000)
 for i in range(20000):
   s = "".join(random.choice(PIECES) for _ in range(random.randrange(40)))
-  kui.formula(random.randrange(-50, 400), random.randrange(-50, 230), s)
+  small = kui.formula(random.randrange(-50, 400), random.randrange(-50, 230), s)
+  assert kui.formula(random.randrange(-50, 400), random.randrange(-50, 230), s, 0, random.randrange(3), 1) == (2 * small[0], 2 * small[1]), s
 assert kui._blocks() == 0
 print("random formulas ok")
 
@@ -1410,7 +1411,7 @@ print("csv ok")
 for bad in (lambda: kui.line(7, "x"), lambda: kui.line(-1, "x"),
     lambda: kui.fkeys("1234567"), lambda: kui.status([1]), lambda: kui.title(3),
     lambda: kui.icons("x", [("a", 1)], 0), lambda: kui.icons("x", [], 0),
-    lambda: kui.icons("x", [("a", 1, "b")], 1), lambda: kui.formula(1, 2, 3),
+    lambda: kui.icons("x", [("a", 1, "b")], 1), lambda: kui.formula(1, 2, 3), lambda: kui.formula(1, 2, 'a', 0, 0, 2), lambda: kui.formula(1, 2, 'a', 0, 0, -1),
     lambda: kui.screen(), lambda: kui.screen(1, foo=2), lambda: kui.menu(1, ()),
     lambda: kui.screen(print, fkeys=[1]), lambda: kui.screen(print, None, 5),
     lambda: kui.screen(print, fkeys=[None] * 7), lambda: kui.timer("a", print),

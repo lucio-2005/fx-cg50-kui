@@ -318,4 +318,10 @@ CIRCUITS += [editor(k, RLC) for k in ("RIGHT RIGHT", "F6", "DOWN DOWN RIGHT RIGH
 CIRCUITS += [editor(k, PARTS) for k in ("EXE", "RIGHT RIGHT RIGHT RIGHT EXE DOWN DOWN 2 DOT 5", "DOWN DOWN DOWN EXE DOWN", "F1 UP")]
 CIRCUITS += [circuit(RLC), circuit(RECTIFIER), circuit(AMPLIFIER), circuit(INVERTER)]
 
-SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free] + GRAPHS + CHARTS + NUMBERS + TABLES + CIRCUITS
+def large():
+  kui.title("LARGE FORMULAS")
+  for x, y, align, s in ((8, 30, 0, PAGES[0][0][1]), (390, 30, 2, r"\sum_{n=1}^\infty\frac{1}{n^2}=\frac{\pi^2}{6}"),
+      (8, 110, 0, r"\left(\begin{bmatrix}1&\hat{x}\\\vec{y}&\sqrt[3]{a}\end{bmatrix}\right)"), (300, 120, 1, r"\int_0^\infty e^{-x^2}dx=\frac{\sqrt{\pi}}{2}"),
+      (350, 200, 0, r"\frac{a}{b}+c"), (-20, 190, 0, r"\Omega=\{x\}")): kui.formula(x, y, s, 0x001f, align, 1)
+
+SCENES = [icons, rows, edges, mistakes] + [formulas(p) for p in PAGES] + FORMS + LISTS + WINDOWS + [free, large] + GRAPHS + CHARTS + NUMBERS + TABLES + CIRCUITS

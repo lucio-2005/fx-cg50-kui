@@ -85,17 +85,37 @@ static MP_DEFINE_CONST_FUN_OBJ_2(scrollbar_obj, scrollbar);
 
 /*** Formulas ***/
 
-/* formula(x, y, text, color=BLACK) -> (width, height): draw a formula written
-   in LaTeX, with its top left corner at (x, y) */
+/* Where the large formula that's being drawn is. Each of its pixels is 2x2. */
+static int large_x, large_y;
+
+static void large_pixel(int x, int y, int color)
+{
+    x = large_x + 2 * x;
+    y = large_y + 2 * y;
+    draw_rect(x, y, x + 1, y + 1, color);
+}
+
+static void large_line(int x1, int y1, int x2, int y2, int color)
+{
+    draw_steps(large_x + 2 * x1, large_y + 2 * y1, large_x + 2 * x2,
+        large_y + 2 * y2, color, 2);
+}
+
+/* formula(x, y, text, color=BLACK, align=0, size=0) -> (width, height): draw a
+   formula written in LaTeX, with its top left corner at (x, y). Size 1 is twice
+   as large. */
 static mp_obj_t formula(size_t n_args, mp_obj_t const *args)
 {
     int x = get_int(args[0]), y = get_int(args[1]);
     char const *str = mp_obj_str_get_str(args[2]);
     int color = n_args > 3 ? get_int(args[3]) : BLACK;
     int align = n_args > 4 ? get_int(args[4]) : 0;
+    int large = n_args > 5 ? get_int(args[5]) : 0;
 
     if(align < 0 || align > 2)
         mp_raise_ValueError(MP_ERROR_TEXT("align must be from 0 to 2"));
+    if(large < 0 || large > 1)
+        mp_raise_ValueError(MP_ERROR_TEXT("size must be 0 or 1"));
     port_draw();
     memory_failed();
     struct TeX_Env *e = TeX_parse(str, 1);
@@ -104,13 +124,24 @@ static mp_obj_t formula(size_t n_args, mp_obj_t const *args)
         TeX_free(e);
         raise_MemoryError();
     }
-    mp_obj_t size[2] = { mp_obj_new_int(TeX_width(e)),
-        mp_obj_new_int(TeX_height(e)) };
-    TeX_draw(e, x - TeX_width(e) * align / 2, y, color);
+    int w = TeX_width(e) << large, h = TeX_height(e) << large;
+    mp_obj_t size[2] = { mp_obj_new_int(w), mp_obj_new_int(h) };
+    x -= w * align / 2;
+    if(large) {
+        large_x = x;
+        large_y = y;
+        TeX_intf_pixel(large_pixel);
+        TeX_intf_line(large_line);
+        TeX_draw(e, 0, 0, color);
+        TeX_intf_pixel(draw_pixel);
+        TeX_intf_line(draw_line);
+    }
+    else
+        TeX_draw(e, x, y, color);
     TeX_free(e);
     return mp_obj_new_tuple(2, size);
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(formula_obj, 3, 5, formula);
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(formula_obj, 3, 6, formula);
 
 void formula_between(char const *latex, int y1, int y2)
 {

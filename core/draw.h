@@ -15,3 +15,5 @@ static inline void draw_pixel(int x, int y, int color)
 /* Rectangle, including both corners */
 void draw_rect(int x1, int y1, int x2, int y2, int color);
 void draw_line(int x1, int y1, int x2, int y2, int color);
+/* The same line made of larger squares. Both distances are multiples of size. */
+void draw_steps(int x1, int y1, int x2, int y2, int color, int size);

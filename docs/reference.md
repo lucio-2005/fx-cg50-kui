@@ -387,7 +387,7 @@ Writing a file is slow and wears out the calculator's flash memory, so save sett
 | `kui.status(tags)` | Clears the screen and draws up to 8 tags in the status bar |
 | `kui.line(row, text, selected=False, color=0)` | Text in one of the rows, from 0 to 6. 38 letters fit |
 | `kui.scrollbar(first, total)` | Scroll bar for a list of `total` rows that starts at `first` |
-| `kui.formula(x, y, text, color=0, align=0)` | Draws a formula, and returns its width and height. `align` is 0 for left, 1 for center and 2 for right |
+| `kui.formula(x, y, text, color=0, align=0, size=0)` | Draws a formula, and returns its width and height. `align` is 0 for left, 1 for center and 2 for right. Size 1 is twice as large |
 | `kui.text(x, y, text, color=0, size=2, align=0)` | Text anywhere, and returns its width. The size goes from 0 to 2, and `align` is 0 for left, 1 for center and 2 for right |
 | `kui.rect(x1, y1, x2, y2, color)` | Filled rectangle |
 
