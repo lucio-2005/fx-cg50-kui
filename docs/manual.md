@@ -110,8 +110,8 @@ The file is next to the program. `finally` also saves it if AC/ON is pressed. On
 
 ## A larger app
 
-The [toolbox](../README.md#the-toolbox) in `examples` is a complete app. When yours grows, you can organize it in the same way:
+The [toolbox](../README.md#the-toolbox) in `examples` has a short example for everything kui can do. It also shows how a larger app can be organized:
 
-- `toolbox.py` has only the menu, and loads and saves the settings.
-- Each tool is a file in the folder `tbox`, with a function `open()`. It's imported when it's opened for the first time, so tools that aren't used take no memory.
-- `shared.py` has what they all use, such as the settings and the notes. The other files import it with `from tbox import shared`.
+- `toolbox.py` has only the menu.
+- Each part is a file in the folder `tbox`. It's imported when it's opened for the first time, so parts that aren't used take no memory.
+- `saved.py` has what more than one of them uses, and what's kept for the next time. The other files import it with `from tbox import saved`.

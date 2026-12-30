@@ -1,6 +1,6 @@
 # Functions of kui
 
-All the functions, by topic. To learn kui step by step, see [Making an app with kui](manual.md).
+All the functions, by topic. To learn kui step by step, see [Making an app with kui](manual.md). Each topic has examples that you can run, in the [toolbox](../README.md#the-toolbox).
 
 [Screens](#screens) · [Forms](#forms) · [Numbers and formulas](#numbers-and-formulas) · [Lists](#lists) · [Tables](#tables) · [Matrices](#matrices) · [Circuits](#circuits) · [Windows](#windows) · [Graphs](#graphs) · [Smith charts and polar graphs](#smith-charts-and-polar-graphs) · [Files](#files) · [Drawing](#drawing) · [Without screens](#without-screens)
 
@@ -17,6 +17,8 @@ Screens open on top of each other, up to 8. The one on top is visible and gets t
 | `kui.run()` | Shows the screens and waits for keys, until all of them are closed. Call it once, at the end. Errors appear in a message with their line, and the program goes on |
 
 The screen is drawn again after each of these functions is called. If `key()` gets EXIT, it can return `True` to stay on the screen.
+
+See [`screens.py`](../examples/tbox/screens.py), and [`toolbox.py`](../examples/toolbox.py) for the menu.
 
 ## Forms
 
@@ -44,7 +46,7 @@ kui.form("RECIPE", (
 
 EXE confirms and EXIT cancels. A field with a function instead of a key is a result, which follows the other values.
 
-In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`setup.py`](../examples/tbox/setup.py).
+In text, ALPHA and SHIFT work like on the rest of the calculator: SHIFT and then ALPHA locks the letters, and ALPHA unlocks them. F5 changes between capital and small letters, F6 has more symbols, and SHIFT with left or right goes to the start or the end. See [`forms.py`](../examples/tbox/forms.py).
 
 ## Numbers and formulas
 
@@ -88,9 +90,11 @@ kui.form("RC FILTER", (
 
 **Results:** a field with a function instead of a key, such as the cutoff above, shows what the function returns, and is updated after each change. If there's an error in it, such as a division by zero, it shows `-`.
 
-**Finding any value:** with `find=function` in `kui.form`, F1 marks a number as the unknown. From then on, `function(key)` calculates it after each change of the others. See [`filters.py`](../examples/tbox/filters.py) and [`solver.py`](../examples/tbox/solver.py).
+**Finding any value:** with `find=function` in `kui.form`, F1 marks a number as the unknown. From then on, `function(key)` calculates it after each change of the others. See [`forms.py`](../examples/tbox/forms.py).
 
 `kui.evaluate(text)` calculates a text such as `1/(2*pi*sqrt(4.7k))`, `10<45`, `2^3` or `3root(8)`, and `kui.si(value, digits=4, unit="", short=False)` writes a number with a prefix, such as `"3.142kV"`. `short` leaves out zeros at the end.
+
+See [`numbers.py`](../examples/tbox/numbers.py).
 
 ## Lists
 
@@ -103,6 +107,8 @@ kui.pick("SQUARES", (100000, lambda i: str(i * i)))
 ```
 
 `kui.selected()` returns the selected row, which is useful in the F-keys' functions. It also works for menus and forms. For tables, it returns `(row, column)`.
+
+See [`lists.py`](../examples/tbox/lists.py).
 
 ## Tables
 
@@ -129,7 +135,7 @@ kui.table("MATRIX", matrix, type=float, resize=True)
 | EXE | Change the value, then confirm and go to the next cell. It also changes `bool` and lists of strings |
 | Up and down, while typing | Confirm and move |
 
-Cells with `None` are empty. See [`matrix.py`](../examples/tbox/matrix.py).
+Cells with `None` are empty. See [`tables.py`](../examples/tbox/tables.py).
 
 `kui.load_table(path, value=None)` reads a CSV file from a spreadsheet as a list of rows, or returns `value` if there's no such file. It finds out whether values are separated by commas, semicolons or tabs, and reads numbers with a decimal comma when there are semicolons. `kui.save_table(path, rows)` writes a CSV file with commas. Paths are the same as for [other files](#files).
 
@@ -164,7 +170,7 @@ x = kui.mat_solve([[2, 1], [1, -3]], [5, -8])       # [1.0, 3.0]
 kui.formula(10, 40, "x=" + kui.mat_latex(x))
 ```
 
-This solves two equations, 2x₁ + x₂ = 5 and x₁ − 3x₂ = −8. `a` has the numbers in front of the unknowns, and `b` the ones after the `=`. The result has one value for each unknown: x₁ = 1 and x₂ = 3. In the toolbox, this is the operation `Ax=B`.
+This solves two equations, 2x₁ + x₂ = 5 and x₁ − 3x₂ = −8. `a` has the numbers in front of the unknowns, and `b` the ones after the `=`. The result has one value for each unknown: x₁ = 1 and x₂ = 3. See [`matrices.py`](../examples/tbox/matrices.py).
 
 ## Circuits
 
@@ -249,7 +255,7 @@ The arrows move the cursor, and what's under it is blue.
 
 Parts get a free name, such as `R3`. A new name must start with the same letter, as it says which part it is. UNDO goes back up to 30 changes. Comments and empty lines in a text are lost when the circuit is changed.
 
-See [`circuit.py`](../examples/tbox/circuit.py).
+See [`circuits.py`](../examples/tbox/circuits.py).
 
 ### Simulation
 
@@ -301,9 +307,9 @@ These appear over the screen and wait for an answer. They also work without `kui
 | `kui.ask(text, type=str, value=None)` | Asks for a text or number, starting with `value`. It has the same types as forms, except `bool` and lists. Returns `None` for EXIT |
 | `kui.progress(percent, text="")` | Shows a bar from 0 to 100, or only the text for -1. It returns immediately, so call it often. If EXIT was pressed, it raises `kui.Cancel`. Without `try`, this goes back to the screen |
 
-Texts can have up to 5 lines of 32 letters. They're split at spaces and at `\n`.
+Texts can have up to 5 lines of 32 letters. They're split at spaces and at `\n`. See [`windows.py`](../examples/tbox/windows.py).
 
-`progress` works directly with [SPICE](https://github.com/lucio-2005/fx-cg50-spice), as in [`circuit.py`](../examples/tbox/circuit.py):
+`progress` works directly with [SPICE](https://github.com/lucio-2005/fx-cg50-spice), as in [`simulate.py`](../examples/tbox/simulate.py):
 
 ```python
 try: tr, = spice.run(netlist, kui.progress)
@@ -341,7 +347,7 @@ Values that can't be drawn, such as infinity, leave a gap. For complex numbers, 
 | F3 | Choose which curves are visible |
 | F4 | Type the ends of the axes |
 
-See [`filters.py`](../examples/tbox/filters.py), and [`circuit.py`](../examples/tbox/circuit.py) for the results of [SPICE](https://github.com/lucio-2005/fx-cg50-spice).
+See [`graphs.py`](../examples/tbox/graphs.py), and [`simulate.py`](../examples/tbox/simulate.py) for the results of [SPICE](https://github.com/lucio-2005/fx-cg50-spice).
 
 ## Smith charts and polar graphs
 
@@ -356,7 +362,7 @@ At the cursor, it shows the impedance, the reflection coefficient, the SWR and t
 
 `kui.polar(title, curves, x=None, name="x", unit="", top=None)` draws complex numbers, a function of the angle in degrees, or `(angles, values)`. `top` is the value at the border.
 
-The keys are the same as for other graphs, except that `+` and `-` zoom in both directions. On the Smith chart, F3 changes between the impedance grid, the admittance grid and both, and F4 draws the circle with the same SWR as the cursor. See [`line.py`](../examples/tbox/line.py) and [`antenna.py`](../examples/tbox/antenna.py).
+The keys are the same as for other graphs, except that `+` and `-` zoom in both directions. On the Smith chart, F3 changes between the impedance grid, the admittance grid and both, and F4 draws the circle with the same SWR as the cursor. See [`graphs.py`](../examples/tbox/graphs.py).
 
 ## Files
 
@@ -371,7 +377,7 @@ A name without `/` at the start is in the folder of the program that uses it, so
 | `kui.files(folder="", ends="")` | List of the files in a folder. Folders are first and end with `/` |
 | `kui.delete(path)` | Deletes a file |
 
-`save` and `load` are useful for settings, as in [`toolbox.py`](../examples/toolbox.py):
+See [`files.py`](../examples/tbox/files.py). `save` and `load` are also useful for settings, as in [`saved.py`](../examples/tbox/saved.py):
 
 ```python
 settings = kui.load("app.set", {"grid": True})

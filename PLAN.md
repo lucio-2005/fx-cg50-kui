@@ -239,11 +239,11 @@ overlap in the demo circuits.
 
 ## Stage 6: SPICE app
 
-Not now: for the moment, there's only the demo in the toolbox, which simulates
-the circuits of the editor.
+In its own repository, not here. The toolbox only has a small demo, which
+simulates the circuits of the editor.
 
 In Python, using `kui.mpy` and `spice.mpy`. The SPICE module stays an engine
-with no interface, so the app goes in that repository's `examples` folder.
+with no interface.
 
 - [ ] Netlist editor with coloured text and snippets
 - [ ] File list

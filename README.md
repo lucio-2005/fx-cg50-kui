@@ -5,7 +5,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made wi
 | | |
 |:-:|:-:|
 | ![Menu with coloured icons](docs/pictures/menu.png) | ![Field with a fraction and a root that are being typed](docs/pictures/typing.png) |
-| ![Form that calculates an inductance from the other values](docs/pictures/form.png) | ![List with a formula under it](docs/pictures/formulas.png) |
+| ![Form that calculates the current from the other values](docs/pictures/form.png) | ![Large formula](docs/pictures/formulas.png) |
 | ![Graph of the gain and phase of a filter](docs/pictures/graph.png) | ![Smith chart of a transmission line](docs/pictures/smith.png) |
 | ![Two matrices, and their result drawn under them](docs/pictures/matrix.png) | ![Circuit where a part is selected to change its value](docs/pictures/circuit.png) |
 | ![Editor with a circuit on a grid](docs/pictures/editor.png) | ![Form with the parameters of a voltage source](docs/pictures/parameters.png) |
@@ -43,23 +43,30 @@ This is a complete program. The first two fields can be changed, with prefixes a
 
 ## The toolbox
 
-The example is a demo of what kui can do, in the form of an app for electronics. The tools are small on purpose: each one is a short file that shows some of the functions, and is a place to copy from. They share the settings, and some can write their results in the notes.
+The example is a demo of everything kui can do, and a place to copy code from. Each icon is one part of kui, with its own file, and each row in its list is one example. An example is one short function that doesn't need the others.
 
-| Tool | What it does | What it shows about kui |
+| Menu | Examples of an icon |
+|:-:|:-:|
+| ![Menu with an icon for each part of kui](docs/pictures/menu.png) | ![List with six examples of graphs](docs/pictures/examples.png) |
+
+In the demo, F1 (CODE) tells where the code of the selected example is. In each file, the first lines say which functions it shows, and `EXAMPLES` at the end has the function for each row.
+
+| Icon and file | Functions | Examples |
 |-|-|-|
-| [Filter](examples/tbox/filters.py) | RC filters, their Bode plot, and what tolerances do to them | Units, results, values that follow each other, graphs, progress |
-| [Solver](examples/tbox/solver.py) | Finds any value of an equation | F1 to find a value, formulas |
-| [Line](examples/tbox/line.py) | Transmission line with a load | Complex numbers, Smith chart |
-| [Antenna](examples/tbox/antenna.py) | Dipoles of any length | Polar graph of a function |
-| [Circuit](examples/tbox/circuit.py) | An RLC circuit whose values can be changed, and a circuit to draw and simulate. The simulation needs [`spice.mpy`](https://github.com/lucio-2005/fx-cg50-spice) | Drawings of circuits and their editor, work that EXIT can cancel |
-| [Formulas](examples/tbox/formulas.py) | A sheet of formulas, and a quiz about them | LaTeX, a screen of your own |
-| [Stopwatch](examples/tbox/timer.py) | Time and laps | A screen that changes by itself |
-| [Sketch](examples/tbox/sketch.py) | Draws with the arrows | Free drawing, choosing and saving files |
-| [Notes](examples/tbox/notes.py) | Your notes and the results of the other tools | Lists and questions |
-| [Matrix](examples/tbox/matrix.py) | Operations with two matrices, and a list of parts | Matrices that open in an editor, tables, CSV files |
-| [Set up](examples/tbox/setup.py) | Digits, complex numbers and more | Every type of field |
+| [Windows](examples/tbox/windows.py) | `message`, `confirm`, `ask`, `progress` | Messages, questions, asking for texts and numbers, progress of slow work |
+| [Lists](examples/tbox/lists.py) | `pick`, `selected` | Choosing a row, changing a list with F-keys, 100000 rows |
+| [Forms](examples/tbox/forms.py) | `form` | Every type of field, results, values that follow each other, finding any value |
+| [Numbers](examples/tbox/numbers.py) | `number`, `phasor`, `evaluate`, `si` | Units and typed formulas, complex numbers, calculating a text |
+| [Formulas](examples/tbox/formulas.py) | `formula` | LaTeX in two sizes, symbols and accents |
+| [Graphs](examples/tbox/graphs.py) | `plot`, `polar`, `smith` | Functions, lists of values, logarithmic axes, bars, polar graphs, Smith charts |
+| [Tables](examples/tbox/tables.py) | `table`, `load_table`, `save_table` | Columns with types, grids of numbers, CSV files |
+| [Matrices](examples/tbox/matrices.py) | `mat_mul`, `mat_solve`, `mat_latex`... | Operations in a form, solving equations |
+| [Circuits](examples/tbox/circuits.py) | `circuit`, `schematic`, `circuit_editor` | Drawing a circuit, changing its values, the editor |
+| [SPICE](examples/tbox/simulate.py) | `netlist` | Simulating a circuit from the editor, or one that's written as text. Needs [`spice.mpy`](https://github.com/lucio-2005/fx-cg50-spice) |
+| [Files](examples/tbox/files.py) | `save`, `load`, `new_file`, `choose_file`, `files`, `delete` | Settings that are kept, documents, files in a folder |
+| [Screens](examples/tbox/screens.py) | `screen`, `timer`, `text`, `rect`... | Free drawing, keys, a stopwatch, a program without screens |
 
-[`toolbox.py`](examples/toolbox.py) is the menu, and [`shared.py`](examples/tbox/shared.py) has what the tools have in common.
+[`toolbox.py`](examples/toolbox.py) is the menu, and [`saved.py`](examples/tbox/saved.py) has what's kept when the demo is closed.
 
 ## Building
 

@@ -7,7 +7,7 @@ kui is an interface library for Python on the CASIO fx-CG 50 calculator (SH4 pro
 - Build with `./build.sh` (Docker), or `make` with the fxSDK. This makes `kui.mpy`. Warnings are errors.
 - Test with `tests/pc/run.sh`, which runs kui on a computer with checks for memory errors. After changing how something looks, look at the pictures from `run.sh pictures <name>`, then run `run.sh expected`.
 - `docs/reference.md` describes every function for Python. Update it with them. `tools/pictures.py` makes the pictures of the README from the examples.
-- `examples` is one app, the toolbox. It's only a demo of the library, not a useful application, so keep its tools short. Show new functions in one of them, or in a new one, and don't add separate examples.
+- `examples` is one app, the toolbox: a demo of the library, not a useful application. Each part of kui has a file in `examples/tbox`, which starts with what it shows and ends with `EXAMPLES`. Each example is one short function that doesn't need the others, with simple data, and comments about kui. Add new functions there, not in separate programs. The full SPICE app has its own repository.
 - Then ask the user to open `tests/test_kui.py` on the calculator. Don't say that something works there because it works on a computer.
 
 ## Read first
