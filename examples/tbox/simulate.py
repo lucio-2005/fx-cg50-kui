@@ -1,74 +1,61 @@
-# Simulates the circuit of the editor with SPICE
-import math
+# SPICE: simulate circuits. A small demo of how kui and spice work together
+# Shows: kui.netlist, spice.run with kui.progress, its results in kui.plot
+# Needs spice.mpy next to kui.mpy: https://github.com/lucio-2005/fx-cg50-spice
 import kui
-from tbox.shared import drawing, simulation, number, spice, text
+from tbox import saved
 
-fields = []
+def run(netlist):
+  """Results of SPICE, or None without spice.mpy. EXIT cancels it, and mistakes in the
+  circuit appear in a message."""
+  try: import spice
+  except ImportError: kui.message("This needs spice.mpy, next to kui.mpy")
+  else: return spice.run(netlist, kui.progress)
 
-def sources():
-  return [l.split()[0] for l in drawing["circuit"].split("\n")
-    if l[:1] in ("V", "v", "I", "i") and l[:3] != "vcc"] or ["-"]
+def text():
+  # A circuit written for SPICE: a resistor of 1k charges a capacitor of 1u
+  results = run("""RC circuit
+v1 in 0 pulse(0 5 0 1u)
+r1 in out 1k
+c1 out 0 1u
+.tran 50u 5m
+.end""")
+  if not results: return
+  p = results[0]
+  kui.plot("CHARGING", p["time"], (("Input", p["v(in)"], "V"), ("Output", p["v(out)"], "V")), "t", "s")
 
-def show(key="kind"):
-  """The fields for the chosen analysis"""
-  if key != "kind": return
-  fields[:] = [("Analysis", "kind", ("Time", "Freq.", "Sweep", "DC"))] + {
-    "Time": [("Time", "end", number("s"))],
-    "Freq.": [("Lowest", "low", number("Hz")), ("Highest", "high", number("Hz"))],
-    "Sweep": [("Source", "source", sources()), ("From", "from", number()), ("To", "to", number())],
-    "DC": []}[simulation["kind"]] + [("Run", run)]
+def drawn():
+  # A circuit drawn in the editor. F5 simulates it.
+  kui.circuit_editor("DRAW AND RUN", saved.values, fkey=(">RUN", choose))
 
-def run():
-  simulator = spice()
-  if not simulator: return
-  s = simulation
-  kind = s["kind"]
-  # The circuit as text for SPICE, and what can be shown. Mistakes in the circuit
-  # appear in a message.
-  netlist, signals = kui.netlist(drawing["circuit"], {
-    "Time": ".tran %g %g 0 %g" % (s["end"] / 100, s["end"], s["end"] / 200),
-    "Freq.": ".ac dec 20 %g %g" % (s["low"], s["high"]),
-    "Sweep": ".dc %s %g %g %g" % (s["source"], s["from"], s["to"], (s["to"] - s["from"]) / 100),
-    "DC": ".op"}[kind])
-  p = simulator.run(netlist, kui.progress)[0]
-  if kind == "DC": return point(p, signals)
-  names = [("Voltage " if i[4] else "Current ") + i[0] for i in signals]
-  kui.pick("RESULTS", names, lambda i: graph(p, signals[i:i + 1]),
-    (("ALL V", lambda: graph(p, [i for i in signals if i[4]][:8])),))
+def choose():
+  kui.pick("SIMULATE", ("Voltages in time", "Frequency response", "Constant voltages"),
+    lambda i: (time, frequency, constant)[i]())
 
-def graph(p, signals):
-  x = p[p.sweep]
-  if p.sweep == "frequency":
-    # Decibels and phase: v(out) is vdb(out) and vp(out)
-    curves = []
-    for name, s, unit, factor, place in signals:
-      db = 20 * math.log(abs(factor)) / math.log(10)
-      curves.append((name, [y + db for y in p[s[0] + "db" + s[1:]]], "dB"))
-      if len(signals) == 1: curves.append(("Phase", p[s[0] + "p" + s[1:]], "deg"))
-    kui.plot("FREQUENCY RESPONSE", x, curves, "f", "Hz", "x")
-  else:
-    curves = [(name, p[s] if factor == 1 else [y * factor for y in p[s]], unit)
-      for name, s, unit, factor, place in signals]
-    if p.sweep == "time": kui.plot("TIME", x, curves, "t", "s")
-    else: kui.plot("SWEEP", x, curves, simulation["source"])
+def simulate(analysis):
+  """First result for the drawing, and its voltages as (name, signal of SPICE)"""
+  # Each signal is (name, signal, unit, factor, place). Currents have no place.
+  netlist, signals = kui.netlist(saved.values["circuit"], analysis)
+  results = run(netlist)
+  return results and results[0], [(s[0], s[1]) for s in signals if s[4]]
 
-def point(p, signals):
-  """Write the voltages in the drawing"""
-  values = [(i[0], text(p[i[1]] * i[3], i[2]), i[4]) for i in signals]
-  # Without the values of the parts, there's more space. Words such as pnp stay.
-  lines = [l if l[:1] == l[:1].lower() else " ".join([w for i, w in enumerate(l.split())
-    if i < 3 or w.isalpha() and w == w.lower()]) for l in drawing["circuit"].split("\n")]
-  for name, value, place in values:
-    if not place or name == value: continue
-    for i, l in enumerate(lines):
-      if l.split()[:1] == ["node"] and l.split()[2:] == [name]:
-        lines[i] += " " + value
-        break
-    else: lines.append("node %d,%d %s" % (place + (value,)))
-  kui.schematic("VOLTAGES", "\n".join(lines), fkeys=((">LIST", lambda: kui.pick("VALUES",
-    ["%s: %s" % v[:2] for v in values])),))
+def time():
+  p, voltages = simulate(".tran 50u 5m 0 25u")
+  if p: kui.plot("TIME", p["time"], [(name, p[v], "V") for name, v in voltages[:8]], "t", "s")
 
-def open():
-  if simulation["source"] not in sources(): simulation["source"] = sources()[0]
-  show()
-  kui.form("SIMULATION", fields, simulation, show)
+def frequency():
+  p, voltages = simulate(".ac dec 20 10 1meg")
+  if not p: return
+  # Only the first one: voltages with a name in the drawing, such as "out", are first.
+  # vdb(out) and vp(out) are v(out) in decibels and its phase.
+  name, v = voltages[0]
+  kui.plot("FREQUENCY", p["frequency"], ((name, p["vdb" + v[1:]], "dB"),
+    ("Phase", p["vp" + v[1:]], "deg")), "f", "Hz", "x")
+
+def constant():
+  p, voltages = simulate(".op")
+  if p: kui.pick("VOLTAGES", ["%s: %s" % (name, kui.si(p[v], 4, "V")) for name, v in voltages])
+
+EXAMPLES = (
+  ("Draw a circuit and run it", drawn),
+  ("Run a text for SPICE", text),
+)

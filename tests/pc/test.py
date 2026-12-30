@@ -422,40 +422,28 @@ gc.threshold(20000)
 
 assert kui._errors() == errors
 
-# The toolbox with SPICE: a run and its graphs, cancelling, and a mistake
-class Plot(dict):
-  xlog = False
+# The toolbox with SPICE: every analysis, cancelling, and a mistake
 class spice:
-  drawing = 0
   def run(text, progress):
-    if spice.drawing:
-      # The circuit of the editor
-      p = Plot({"v(a,b)": 1})
-      p.sweep = {".tran": "time", ".ac": "frequency", ".dc": "sweep", ".op": ""}[text.split("\n")[-2].split(" ")[0]]
-      for s in spice.signals: p[s] = p[s[0] + "db" + s[1:]] = p[s[0] + "p" + s[1:]] = [1, 2, 3] if p.sweep else 5.0
-      p[p.sweep] = [1, 2, 3]
-      return [p]
-    assert "l1 a out 0.01\n" in text and "c1 out 0 1e-06\n" in text
     for i in range(3): progress(i, "Transient")
     if spice.fails: raise RuntimeError("no convergence")
-    x = [i + 1 for i in range(9)]
-    # The same order as the real one, which isn't the one in the netlist
-    tr, ac = Plot({"time": x, "v(out)": x, "v(in)": x, "i(v1)": x}), Plot(
-      {"frequency": x, "vdb(out)": x, "vp(out)": x})
-    tr.sweep, ac.sweep, ac.xlog = "time", "frequency", True
-    return ac, tr
-toolbox.run("5 EXE F1 EXIT EXIT EXIT EXIT")   # a message, without it
+    p = {"v(in)": [1, 2, 3], "v(out)": [1, 2, 3], "time": [1, 2, 3], "frequency": [1, 2, 3]}
+    if text != text.lower(): return [p]       # the one that's written in simulate.py
+    analysis = text.split("\n")[-2].split(" ")[0]
+    spice.done.append(analysis)
+    for s in spice.signals: p[s] = p["vdb" + s[1:]] = p["vp" + s[1:]] = 5.0 if analysis == ".op" else [1, 2, 3]
+    return [p]
+toolbox.clean()
+toolbox.run("EXIT")
+spice.signals = [s[1] for s in kui.netlist(toolbox.module("saved").values["circuit"])[1]]
 sys.modules["spice"] = spice
-graphs = " EXE LEFT EXIT DOWN EXE ADD EXIT EXIT"
-for spice.fails, keys, shown_errors in ((0, "NO NO NO" + graphs, 0), (0, "EXIT", 0), (1, "NO NO NO EXE", 1)):
-  toolbox.run("5 EXE F1 " + keys + " EXIT EXIT EXIT", shown_errors)
-spice.drawing = 1
-import tbox.shared
-spice.signals = [s[1] for s in kui.netlist(tbox.shared.drawing["circuit"])[1]]
-for keys in ("UP EXE EXE EXIT F1 EXIT DOWN DOWN DOWN DOWN DOWN EXE EXIT DOWN DOWN EXE EXIT EXIT", "F2 DOWN DOWN 5 EXE EXE EXE EXIT F1 EXIT UP EXE EXIT EXIT",
-    "F3 UP EXE EXE EXIT F1 EXIT EXIT", "F4 DOWN EXE F1 EXIT EXIT", "DOWN 2 EXE UP EXE F1 EXIT EXIT"):
-  toolbox.run("5 DOWN EXE F5 " + keys + " EXIT EXIT EXIT EXIT")
-spice.drawing = 0
+for spice.fails, keys, want, shown_errors in ((0, "NO NO NO LEFT EXIT DOWN EXE NO NO NO LEFT EXIT DOWN EXE NO NO NO EXIT", [".tran", ".ac", ".op"], 0),
+    (0, "EXIT", [], 0), (1, "NO NO NO EXIT", [], 1)):
+  spice.done = []
+  toolbox.run("A EXE F5 EXE " + keys + " EXIT EXIT EXIT EXIT", shown_errors)
+  assert spice.done == want, spice.done
+spice.fails = 0
+toolbox.run("A DOWN EXE NO NO NO LEFT EXIT EXIT EXIT")
 toolbox.clean()
 del sys.modules["spice"]
 print("lists and windows ok")
@@ -1015,60 +1003,54 @@ for file, folder in (("build/x.py", "/build/"), ("/x.py", "/"), ("x.py", "/"), (
   assert answer([KEY_EXE], lambda: prog.new("n")) == folder + "n.txt", file
 kui.delete(FOLDER + "sub/prog.py")
 
-# Sketch: paint, save, clear, open, change the color, and the settings are kept
+# The toolbox keeps its settings and the drawing, also with AC/ON
 EXAMPLES = os.getcwd() + "/examples/"
 toolbox.clean()
-toolbox.run("8 EXE RIGHT EXE F2 LOG EXE EXIT F4 F1 F1 DOWN EXE F3 DOWN DOWN EXE EXE EXIT EXIT")
-assert toolbox.module("sketch").picture == {(5, 5): 0, (6, 5): 2} and kui.load(EXAMPLES + "tbox/B.pic") == {(5, 5): 0, (6, 5): 0}
-toolbox.clean()
-toolbox.run("B EXE LOG EXE 9 9 EXE F2 DOWN 7 5 EXE F2 EXIT 9 F1 1 EXE EXIT EXIT")
-saved = {"settings": {"name": "B", "digits": 8, "complex": "Angle", "z0": 75.0, "grid": False}, "notes": ["U"]}
-saved["drawing"] = toolbox.module("shared").drawing
-saved["simulation"] = toolbox.module("shared").simulation
-assert kui.load(EXAMPLES + "toolbox.set") == saved, kui.load(EXAMPLES + "toolbox.set")
-toolbox.run("9 EXE EXIT F2 2 EXE F3 F1 EXIT B UP EXE F1 EXIT EXIT")
-assert toolbox.module("shared").state() == {"settings": toolbox.module("shared").DEFAULTS, "notes": [], "drawing": saved["drawing"], "simulation": saved["simulation"]}
-# AC/ON also keeps them, and damaged files are ignored
-raises(lambda: toolbox.run("9 F1 5 EXE", 0, [None]), KeyboardInterrupt)
-while kui._blocks(): kui.back()
-assert kui.load(EXAMPLES + "toolbox.set")["notes"] == ["Q"]
-kui.save(EXAMPLES + "toolbox.set", 5)
 toolbox.run("EXIT")
+before = toolbox.module("saved").values
+assert kui.load(EXAMPLES + "toolbox.set") == before and before["title"] == "KUI DEMO"
+toolbox.run("B EXE EXE LOG EXE F2 EXIT EXIT EXIT")
+assert kui.load(EXAMPLES + "toolbox.set") == {"title": "KUI DEMOB", "grid": False, "circuit": before["circuit"]}
+raises(lambda: toolbox.run("9 UP EXE DEL EXIT EXIT B EXE DOWN F1 EXIT", 0, [None]), KeyboardInterrupt)
+while kui._blocks(): kui.back()
+after = kui.load(EXAMPLES + "toolbox.set")
+assert after["title"] == "KUI DEMOB" and after["grid"] and "V1" not in after["circuit"], after
+# Damaged files and other versions are ignored
+for wrong in (5, {"a": 1}):
+  kui.save(EXAMPLES + "toolbox.set", wrong)
+  toolbox.run("EXIT")
+  assert toolbox.module("saved").values == before
+toolbox.clean()
+# Documents
+toolbox.run("B DOWN EXE DOWN DOWN EXE 7 EXE UP DOWN DOWN EXE LOG EXE EXIT EXIT EXIT")
+assert kui.load(EXAMPLES + "tbox/B.num") == [1, 2, 3, 7]
 toolbox.clean()
 print("files ok")
 
-# Every tool, and then random keys in each of them
+# Every example, and then random keys in each part. Each file must only have its examples,
+# and say what it shows.
 for keys in toolbox.TOOLS: toolbox.run(keys)
 toolbox.clean()
-toolbox.run("1 DOWN 2 F6 EXE EXIT EXIT")
-v = toolbox.module("filters").values
-assert v["r"] == 2000 and abs(v["f"] * 2 * math.pi * 2000 * v["c"] - 1) < 1e-12
-toolbox.run("1 DOWN F1 DOWN 2 DOT 2 F5 F5 F5 EXE 1 0 F6 EXE F2 EXIT EXIT EXIT")
-v = toolbox.module("filters").values
-assert v["c"] == 2.2e-9 and v["f"] == 10000 and abs(v["r"] - 7234.3156) < 1e-3, v
-assert toolbox.module("shared").notes == ["Low-pass: R=7.234kohm C=2.2nF f=10kHz"], toolbox.module("shared").notes
-toolbox.run("3 F2 EXIT EXIT EXIT")
-line = toolbox.module("line")
-z, l = line.values["load"], math.tan(math.pi / 4)   # 45 degrees
-assert abs(line.impedance() - 50 * (z + 50j * l) / (50 + 1j * z * l)) < 1e-9
-toolbox.clean()
-# Each value of the solver is the one that the others give, also at the start
-for name, _, items in toolbox.module("solver", "2").EQUATIONS:
-  v = {key: start for key, _, _, start, _ in items}
-  for i in range(20):
-    for key, _, _, start, function in items:
-      r = function(v)
-      assert abs(r - v[key]) <= (1e-5 if i == 0 else 1e-9) * abs(r), (name, key, r, v[key])
-    for key, _, _, start, _ in items: v[key] = start * random.uniform(.1, 10)
-    v[items[-1][0]] = items[-1][4](v)
-errors = kui._errors()
-for tool in "1 2 3 4 5 6 7 8 9 A B".split():
+used = set()
+for f in kui.files(EXAMPLES + "tbox", ".py"):
+  with open(EXAMPLES + "tbox/" + f) as file: text = file.read()
+  assert text.startswith("# "), f
+  if f != "saved.py": assert "\n# Shows: " in text and "\nEXAMPLES = (" in text, f
+  used.update([w.split("(")[0] for w in text.split("kui.")[1:]])
+with open(EXAMPLES + "../docs/reference.md") as file: reference = file.read()
+# Every function in the tables of the reference is in an example
+for line in reference.split("\n"):
+  if line.startswith("| `kui."):
+    for name in line.split("|")[1].split("kui.")[1:]:
+      name = name.split("(")[0]
+      assert name in used | {"menu", "run", "back", "number", "phasor", "icons", "mat_sub"}, name
+for tool in "1 2 3 4 5 6 7 8 9 A B C".split():
   for i in range(40):
     gc.threshold(2000 if i % 4 == 0 else 50000)
-    toolbox.random_keys(toolbox.codes(tool) + [random.choice(ALL + [0, 0, 0, KEY_EXE, KEY_DOWN, KEY_F1, KEY_F2, KEY_ADD])
+    toolbox.random_keys(toolbox.codes(tool + " DOWN" * (i % 6) + " EXE") + [random.choice(ALL + [0, 0, 0, KEY_EXE, KEY_DOWN, KEY_F1, KEY_F2, KEY_ADD])
       for _ in range(200)] + [None])
-    for m in ("filters", "line", "antenna", "solver"): sys.modules.pop("tbox." + m, None)
 gc.threshold(20000)
+errors = kui._errors()
 toolbox.clean()
 
 # In a folder that isn't in the path, like when it's opened with the file browser
@@ -1084,13 +1066,14 @@ path = sys.path[:]
 for m in list(sys.modules):
   if m.startswith("tbox") or m == "toolbox": sys.modules.pop(m)
 sys.path[:] = [BUILD[:-1]]
+kui.delete(BUILD + "APPS/toolbox.set") if kui.files(BUILD + "APPS", ".set") else None
 before = kui._errors()
-kui_pc.keys = toolbox.codes("9 F1 1 EXE EXIT 2 EXIT 8 EXIT EXIT")
+kui_pc.keys = toolbox.codes("B EXE EXE LOG EXE EXIT EXIT 2 EXIT 8 EXE EXIT EXIT EXIT")
 __import__("APPS.toolbox")
 sys.path[:] = path
 assert kui_pc.keys == [] and kui._errors() == before
-assert sys.modules["tbox.notes"].__file__.startswith(BUILD + "APPS/"), sys.modules["tbox.notes"].__file__
-assert kui.load(BUILD + "APPS/toolbox.set")["notes"][-1] == "U"
+assert sys.modules["tbox.files"].__file__.startswith(BUILD + "APPS/"), sys.modules["tbox.files"].__file__
+assert kui.load(BUILD + "APPS/toolbox.set")["title"] == "KUI DEMOB"
 print("toolbox ok")
 
 # The programs in the README and the manual

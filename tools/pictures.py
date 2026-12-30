@@ -8,18 +8,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FORMULA = "1 FRAC 2 SHIFT EXP SHIFT SQUARE 4 DOT 7 EXP 3 RIGHT MUL 1 0 POWER NEG 7"
 PICTURES = {
     "menu": "",
-    "typing": "1 DOWN DOWN DOWN " + FORMULA,
-    "constants": "1 DOWN OPTN DOWN DOWN",
-    "form": "2 DOWN EXE F1 DOWN 4 DOT 7 F5 F5 F5 EXE",
-    "graph": "1 UP UP EXE" + " LEFT" * 20,
-    "smith": "3 DOWN DOWN 1 2 0 EXE DOWN DOWN DOWN EXE" + " LEFT" * 20,
-    "formulas": "6",
-    "matrix": "XOT EXE DOWN DOWN F4 DOWN",
-    "circuit": "5 EXE RIGHT",
-    "editor": "5 DOWN EXE RIGHT RIGHT",
-    "parts": "5 DOWN EXE F1",
-    "parameters": "5 DOWN EXE EXE DOWN",
-    "table": "XOT DOWN EXE RIGHT",
+    "examples": "6",
+    "typing": "4 EXE " + FORMULA,
+    "constants": "4 EXE OPTN DOWN DOWN",
+    "form": "3 UP EXE DOWN DOWN F1 UP UP 1 2 EXE",
+    "graph": "6 DOWN DOWN EXE" + " LEFT" * 20,
+    "smith": "6 UP EXE" + " RIGHT" * 30,
+    "formulas": "5 EXE",
+    "matrix": "8 EXE DOWN DOWN DOWN",
+    "circuit": "9 DOWN EXE RIGHT",
+    "editor": "9 UP EXE RIGHT RIGHT",
+    "parts": "9 UP EXE F1",
+    "parameters": "9 UP EXE EXE DOWN",
+    "table": "7 EXE RIGHT",
 }
 out = os.path.join(ROOT, "docs", "pictures")
 os.makedirs(out, exist_ok=True)

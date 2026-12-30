@@ -6,27 +6,23 @@ import kui
 import kui_pc
 
 FOLDER = os.getcwd() + "/examples/"
-SHORTCUTS = {"A": "XOT", "B": "LOG"}
+SHORTCUTS = {"A": "XOT", "B": "LOG", "C": "LN"}
 
-# Keys for every tool. NO is no key until the timer.
+# Keys that open every example and use it. NO is no key until the timer. First 1 to C
+# opens a part of kui, and the last EXIT EXIT close its list and the menu.
 TOOLS = (
-  # Filter: all fields and graphs, and a note
-  "1 F2 UP UP EXE LEFT ADD EXIT DOWN EXE " + "NO " * 50 + "LEFT EXIT DOWN DOWN 2 F6 EXE UP F2 EXIT EXIT EXIT",
-  "1 UP EXE EXIT UP EXE EXIT EXIT EXIT",
-  "2 " + "EXE F2 EXIT F6 EXIT DOWN F1 EXIT DOWN " * 6 + "EXIT EXIT",
-  "3 F2 EXIT UP EXE F3 F4 LEFT EXIT EXIT EXIT",
-  "4 DOWN 5 FRAC 8 EXE F2 EXIT DOWN EXE LEFT ADD EXIT EXIT EXIT",
-  "5 EXE RIGHT 4 DOT 7 F5 EXE LEFT EXE EXE F1 EXIT EXIT EXIT EXIT",
-  "5 DOWN EXE DOWN DOWN DOWN F1 DOWN DOWN RIGHT EXE EXE F5 EXIT EXIT EXIT EXIT",
-  "5 DOWN EXE DOWN F5 UP EXE EXIT F2 F3 DOWN EXE DOWN 1 EXE F4 DOWN EXE EXIT EXIT EXIT EXIT EXIT",
-  "6 " + "DOWN F2 " * 20 + "LEFT UP F1 RIGHT EXIT EXIT",
-  "6 F6 EXE F2 " + "EXE F1 " * 7 + "EXIT EXIT EXIT",
-  "7 F1 " + "NO " * 20 + "F2 " * 6 + "F6 EXIT F5 EXIT F1 F2 F3 F1 EXIT 7 NO NO F1 F3 EXIT EXIT",
-  "8 EXE RIGHT EXE F3 DOWN EXE EXE DEL F4 F1 EXIT EXIT",
-  "9 F1 1 2 EXE EXE EXIT F2 3 EXE F3 F1 EXIT EXIT",
-  "A EXE EXE 3 EXE F1 F3 EXIT F2 F3 F1 EXIT EXIT DOWN EXE EXIT DOWN F1 F2 F3 F4 F5 F6 DOWN EXE EXIT EXIT EXIT EXIT",
-  "A DOWN EXE F1 F3 EXIT EXE LOG EXE F4 LOG EXE F3 DOWN EXE EXIT EXIT EXIT",
-  "B DOWN 6 EXE F2 DOWN 7 5 EXE F2 UP UP EXE F6 EXIT EXIT",
+  "1 F1 EXIT EXE EXIT DOWN EXE F1 EXIT EXE F6 DOWN EXE LOG EXE EXIT EXE EXIT DOWN EXE EXIT EXE EXE EXIT DOWN EXE " + "NO " * 100 + "EXIT EXE EXIT EXIT EXIT",
+  "2 EXE DOWN EXE EXIT EXIT DOWN EXE F1 LOG EXE F2 LOG EXE F3 F1 DOWN F3 F6 F3 F1 F3 F1 F2 F3 F1 EXIT EXIT DOWN EXE UP EXIT EXIT EXIT",
+  "3 EXE EXE LOG EXE 4 EXE 5 EXE F2 DOWN F3 DOWN 2 F6 EXE 2 DOT EXE EXIT EXIT DOWN EXE EXIT EXIT DOWN EXE DOWN 0 EXE EXIT DOWN EXE 1 0 EXE EXIT DOWN EXE F1 DOWN 2 EXE EXIT EXIT EXIT",
+  "4 EXE 1 FRAC 2 EXE OPTN EXIT EXIT EXIT DOWN EXE 2 SHIFT XOT 9 0 EXE EXIT DOWN EXE EXE EXIT EXIT EXIT",
+  "5 EXE " + "RIGHT " * 8 + "F1 " + "LEFT " * 8 + "EXIT DOWN EXE EXIT EXIT EXIT",
+  "6 " + "EXE LEFT F2 F1 ADD EXIT DOWN " * 6 + "EXIT EXIT",
+  "7 EXE F1 F3 EXIT EXE LOG EXE EXIT DOWN EXE 5 EXE EXIT EXIT DOWN EXE F4 LOG EXE 5 EXE F3 DOWN EXE EXIT EXIT EXIT",
+  "8 EXE EXE 3 EXE F1 F3 EXIT EXIT DOWN DOWN F1 F2 F3 F4 F5 DOWN EXE EXIT EXIT DOWN EXE EXIT EXIT EXIT",
+  "9 EXE EXIT DOWN EXE RIGHT 4 DOT 7 F5 EXE F1 EXIT EXIT DOWN EXE DOWN DOWN DOWN F1 DOWN DOWN RIGHT EXE EXE EXIT EXIT EXIT",
+  "A EXE F5 EXE EXIT DOWN EXE EXIT DOWN EXE EXIT EXIT EXIT DOWN EXE EXIT EXIT EXIT",      # without spice.mpy
+  "B EXE EXE LOG EXE F2 EXIT DOWN EXE DOWN EXE EXIT DOWN EXE 7 EXE DOWN EXE LOG EXE DOWN EXE DOWN EXE EXIT DOWN EXE F1 F1 " + "DOWN " * 5 + "EXIT EXIT EXIT",
+  "C EXE EXIT DOWN EXE RIGHT EXE DOWN EXE EXE UP LEFT EXE F1 EXIT DOWN EXE F1 NO NO F1 F1 NO EXIT DOWN EXE F2 F2 F1 7 EXIT EXIT EXIT",
 )
 
 def codes(keys):
@@ -34,9 +30,7 @@ def codes(keys):
 
 def open():
   for name in list(sys.modules):
-    if name.startswith("toolbox") and name != "toolbox_test" or name == "tbox.shared": sys.modules.pop(name)
-    # These have the settings and notes from shared
-    elif name.startswith("tbox"): sys.modules.pop(name)
+    if name == "toolbox" or name.startswith("tbox"): sys.modules.pop(name)
   import toolbox
 
 def run(keys, errors=0, more=[]):
@@ -54,12 +48,11 @@ def random_keys(keys):
   except KeyboardInterrupt: pass
   while kui._blocks(): kui.back()
 
-def module(name, key=None):
-  if key: run(key + " EXIT EXIT")
+def module(name):
   return sys.modules["tbox." + name]
 
 def clean():
   """Delete the files of the toolbox"""
-  for folder, end in ((FOLDER, ".set"), (FOLDER + "tbox/", (".pic", ".csv"))):
+  for folder, end in ((FOLDER, ".set"), (FOLDER + "tbox/", (".num", ".csv"))):
     for f in kui.files(folder, end):
       if f[-1] != "/": kui.delete(folder + f)
