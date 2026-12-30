@@ -58,7 +58,8 @@ def quiz():
   def draw():
     kui.status(("Quiz", "%d left" % len(cards)))
     kui.text(198, 50, cards[0][0], 0, 2, 1)
-    if fkeys != QUESTION: kui.formula(198, 100, cards[0][1], 0, 1)
+    # Size 1 is twice as large as in the list
+    if fkeys != QUESTION: kui.formula(198, 85, cards[0][1], 0, 1, 1)
   def show(): fkeys[:] = ANSWER
   def answer(known):
     fkeys[:] = QUESTION
