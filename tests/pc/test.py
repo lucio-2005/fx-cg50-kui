@@ -1066,7 +1066,7 @@ path = sys.path[:]
 for m in list(sys.modules):
   if m.startswith("tbox") or m == "toolbox": sys.modules.pop(m)
 sys.path[:] = [BUILD[:-1]]
-kui.delete(BUILD + "APPS/toolbox.set") if kui.files(BUILD + "APPS", ".set") else None
+if "toolbox.set" in kui.files(BUILD + "APPS", ".set"): kui.delete(BUILD + "APPS/toolbox.set")
 before = kui._errors()
 kui_pc.keys = toolbox.codes("B EXE EXE LOG EXE EXIT EXIT 2 EXIT 8 EXE EXIT EXIT EXIT")
 __import__("APPS.toolbox")
