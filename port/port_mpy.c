@@ -47,9 +47,35 @@ void port_show(void)
     port_screen = *api->gint_vram;
 }
 
+/* A key that was found after a repeated one. Its type is KEYEV_NONE without one. */
+static key_event_t next;
+
+/* While a key is held, gint adds repeats to a queue, also during slow drawing. The
+   ones that are late would go on after the key is released, so only the last one
+   counts, and none if it isn't pressed any more. */
+static key_event_t read_key(int options, int ms)
+{
+    key_event_t e = next;
+    next.type = KEYEV_NONE;
+    if(e.type == KEYEV_NONE)
+        e = api->getkey_opt(options, ms);
+    if(e.type != KEYEV_HOLD)
+        return e;
+    do next = api->getkey_opt(options, 1);
+    while(next.type == KEYEV_HOLD && next.key == e.key);
+    if(!api->keydown(e.key)) {
+        e = next;
+        next.type = KEYEV_NONE;
+    }
+    return e;
+}
+
 int port_getkey(void)
 {
-    return api->getkey().key;
+    key_event_t e;
+    do e = read_key(GETKEY_DEFAULT, -1);
+    while(e.type == KEYEV_NONE);
+    return e.key;
 }
 
 int port_wait(int ms, int typing)
@@ -58,7 +84,7 @@ int port_wait(int ms, int typing)
     if(typing)
         options = (options & ~(GETKEY_MOD_SHIFT | GETKEY_MOD_ALPHA))
             | GETKEY_REP_ALL;
-    key_event_t e = api->getkey_opt(options, ms);
+    key_event_t e = read_key(options, ms);
     if(typing && e.type == KEYEV_HOLD && e.key != KEY_DEL && e.key != KEY_LEFT
         && e.key != KEY_RIGHT && e.key != KEY_UP && e.key != KEY_DOWN)
         return PORT_NO_KEY;
