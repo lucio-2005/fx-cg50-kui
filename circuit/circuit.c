@@ -381,15 +381,22 @@ static int is_empty(rect_t const *r)
     return r->x2 < r->x1;
 }
 
-/* How much a label of part [self] would cover */
-static int covered(circuit_t const *c, rect_t const *r, int self)
+/* How much a label of part [self] would cover. It stops at [limit], as this is
+   most of the time that a layout takes. */
+static int covered(circuit_t const *c, rect_t const *r, int self, int limit)
 {
     int sum = 0;
     if(is_empty(r)) return 0;
-    for(int i = 0; i < c->parts; i++)
+    for(int i = 0; i < c->parts && sum < limit; i++)
     {
         part_t const *p = &c->part[i];
         int8_t const (*list)[2];
+        if(i != self)
+            sum += overlap(r, &p->name_at, 2) + overlap(r, &p->value_at, 2);
+        /* Nothing else of a part is further away than this */
+        int x = p->x * CELL, y = p->y * CELL, far = 4 * CELL;
+        if(r->x1 > x + far || r->x2 < x - far || r->y1 > y + far
+            || r->y2 < y - far) continue;
         sum += overlap(r, &p->body, 2);
         /* The lines from the part to its terminals */
         for(int k = 0, n = terminals(p, &list); k < n; k++)
@@ -405,10 +412,8 @@ static int covered(circuit_t const *c, rect_t const *r, int self)
             rect_t lead = turned(p, u, v, u2, v2);
             sum += overlap(r, &lead, 1);
         }
-        if(i == self) continue;
-        sum += overlap(r, &p->name_at, 2) + overlap(r, &p->value_at, 2);
     }
-    for(int i = 0; i < c->wires; i++)
+    for(int i = 0; i < c->wires && sum < limit; i++)
     {
         wire_t const *w = &c->wire[i];
         rect_t line = {
@@ -446,9 +451,11 @@ static rect_t place(rect_t const *body, char const *text, int side, int row,
     return (rect_t){ x, y, x + w - 1, y + HEIGHT - 1 };
 }
 
-static void set_labels(circuit_t *c, int i)
+/* Returns 1 if a label isn't where it was before */
+static int set_labels(circuit_t *c, int i)
 {
     part_t *p = &c->part[i];
+    rect_t old_name = p->name_at, old_value = p->value_at;
     rect_t none = { empty_x, 0, 0, 0 };
     p->name_at = p->value_at = none;
     if(p->kind == PART_TEXT)
@@ -456,13 +463,13 @@ static void set_labels(circuit_t *c, int i)
         int x = p->x * CELL, y = p->y * CELL - HEIGHT / 2 + 1;
         p->value_at = (rect_t){ x, y, x + ui_text_width(UI_SMALL, p->value) - 1,
             y + HEIGHT - 1 };
-        return;
+        return 0;
     }
-    if(p->kind == PART_GND) return;
+    if(p->kind == PART_GND) return 0;
     if(p->kind == PART_VCC)
     {
         p->value_at = place(&p->body, p->value, 0, 0, 1);
-        return;
+        return 0;
     }
 
     /* First name and value on both sides of a horizontal part, or together next
@@ -481,13 +488,16 @@ static void set_labels(circuit_t *c, int i)
         int a = sides[k][0], b = sides[k][1], same = a == b && two;
         rect_t name = place(&p->body, p->name, a, 0, same ? 2 : 1);
         rect_t value = place(&p->body, p->value, b, same, same ? 2 : 1);
-        int size = covered(c, &name, i) + covered(c, &value, i);
+        int size = covered(c, &name, i, best < 0 ? 1 << 30 : best);
+        size += covered(c, &value, i, best < 0 ? 1 << 30 : best);
         if(best >= 0 && size >= best) continue;
         best = size;
         p->name_at = name;
         p->value_at = value;
         if(!size) break;
     }
+    return memcmp(&old_name, &p->name_at, sizeof old_name)
+        || memcmp(&old_value, &p->value_at, sizeof old_value);
 }
 
 static void add(rect_t *all, rect_t const *r)
@@ -509,8 +519,11 @@ void circuit_layout(circuit_t *c)
         p->name_at = p->value_at = (rect_t){ empty_x, 0, 0, 0 };
     }
     /* Again when all of them have a place, as the first ones didn't know it */
-    for(int again = 0; again < 3; again++)
-        for(int i = 0; i < c->parts; i++) set_labels(c, i);
+    for(int again = 0, moved = 1; again < 3 && moved; again++)
+    {
+        moved = 0;
+        for(int i = 0; i < c->parts; i++) moved |= set_labels(c, i);
+    }
     for(int i = 0; i < c->parts; i++)
     {
         part_t const *p = &c->part[i];

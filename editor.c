@@ -10,6 +10,7 @@ typedef struct {
     py_screen_t py;
     mp_obj_t title, values, key, changed, message;
     mp_obj_t undo;                      /* list with the texts from before */
+    mp_obj_t laid_out, laid_text;       /* bytes of a circuit_t, for this text */
     int x, y;                           /* cursor, on the grid */
     int left, top;                      /* first place that's visible */
     int mode, page;
@@ -184,10 +185,31 @@ static void add_part(editor_t const *s, circuit_t *c)
     p->y = s->y + s->dy;
 }
 
+/* The circuit with its labels. Finding their places takes long, so it's kept while
+   only the cursor moves. */
+static circuit_t *get_laid_out(editor_t *s)
+{
+    mp_obj_t text = get_text(s);
+    if(s->laid_out && s->laid_text == text) {
+        circuit_t *c = m_malloc(sizeof *c);
+        size_t size;
+        if(c) {
+            memcpy(c, mp_obj_str_get_data(s->laid_out, &size), sizeof *c);
+            return c;
+        }
+    }
+    circuit_t *c = get_circuit(text);
+    circuit_layout(c);
+    s->laid_out = mp_obj_new_bytes((byte const *)c, sizeof *c);
+    s->laid_text = text;
+    return c;
+}
+
 static void editor_draw(ui_screen_t *base)
 {
     editor_t *s = (editor_t *)base;
-    circuit_t *c = get_circuit(get_text(s));
+    int is_changing = s->mode == PLACE || s->mode == MENU;
+    circuit_t *c = is_changing ? get_circuit(get_text(s)) : get_laid_out(s);
     char const *title = mp_obj_str_get_str(s->title), *fkeys[6] = { NULL };
     char place[16];
     int selected = -1;
@@ -195,13 +217,14 @@ static void editor_draw(ui_screen_t *base)
     if(s->mode == MENU) {
         port_draw();
         menu_draw(s, c);
+        m_free(c);
         return;
     }
     if(s->mode == PLACE) {
         add_part(s, c);
         selected = c->parts - 1;
+        circuit_layout(c);
     }
-    circuit_layout(c);
     if(s->mode == WIRE) {
         c->marked = c->wires;
         circuit_connect(c, s->from_x, s->from_y, s->x, s->y, s->horizontal);
@@ -306,6 +329,7 @@ static void editor_draw(ui_screen_t *base)
     }
     if(s->message)
         ui_message(mp_obj_str_get_str(s->message));
+    m_free(c);
 }
 
 /*** Keys ***/
@@ -555,6 +579,16 @@ static int editor_key(ui_screen_t *base, int key)
         ui_edit_key(&s->edit, key);
         return 1;
     }
+    int right = (key == PORT_KEY_RIGHT) - (key == PORT_KEY_LEFT);
+    int down = (key == PORT_KEY_DOWN) - (key == PORT_KEY_UP);
+    if((right || down) && !s->editing && s->mode != MENU) {
+        /* The first arrow says in which direction a wire starts */
+        if(s->x == s->from_x && s->y == s->from_y)
+            s->horizontal = right != 0;
+        if(s->x + right >= -LIMIT && s->x + right <= LIMIT) s->x += right;
+        if(s->y + down >= -LIMIT && s->y + down <= LIMIT) s->y += down;
+        return 1;
+    }
     circuit_t *c = get_circuit(get_text(s));
     if(s->editing) {
         /* The app may have changed the circuit */
@@ -577,16 +611,6 @@ static int editor_key(ui_screen_t *base, int key)
     if(s->mode == MENU)
         return menu_key(s, c, key);
 
-    int right = (key == PORT_KEY_RIGHT) - (key == PORT_KEY_LEFT);
-    int down = (key == PORT_KEY_DOWN) - (key == PORT_KEY_UP);
-    if(right || down) {
-        /* The first arrow says in which direction a wire starts */
-        if(s->x == s->from_x && s->y == s->from_y)
-            s->horizontal = right != 0;
-        if(s->x + right >= -LIMIT && s->x + right <= LIMIT) s->x += right;
-        if(s->y + down >= -LIMIT && s->y + down <= LIMIT) s->y += down;
-        return 1;
-    }
     return s->mode == PLACE ? place_key(s, c, key) :
         s->mode == WIRE ? wire_key(s, c, key) : cursor_key(s, c, key);
 }
