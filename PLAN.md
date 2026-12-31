@@ -204,13 +204,13 @@ NumPy's.
 
 Target: about 15 kB.
 
-- [ ] **Editor:** scrolling grid, cell editing, add and remove rows and columns;
+- [x] **Editor:** scrolling grid, cell editing, add and remove rows and columns;
       also works as a general table
-- [ ] **Maths (`matmath.c`):** sum, product, transpose, determinant, inverse,
+- [x] **Maths (`matmath.c`):** sum, product, transpose, determinant, inverse,
       linear systems, real or complex, up to about 100x100
-- [ ] Small results drawn as formulas, large ones in the grid
-- [ ] CSV import and export
-- [ ] Matrices as fields of a form, which open in the editor
+- [x] Small results drawn as formulas, large ones in the grid
+- [x] CSV import and export
+- [x] Matrices as fields of a form, which open in the editor
 
 **Demo:** solve a linear system.
 
@@ -223,14 +223,14 @@ Written and tested on a computer, not yet on the calculator.
 
 Target: about 15 kB.
 
-- [ ] Parts: R, L, C, sources, diodes, BJT, MOSFET, JFET, op-amp, switch,
+- [x] Parts: R, L, C, sources, diodes, BJT, MOSFET, JFET, op-amp, switch,
       transformer, ground
-- [ ] 16-pixel grid (24x10 cells), rotation, wires, junction dots, labels
-- [ ] Short text description, one line per part, from code or a file
-- [ ] A screen where parts can be chosen and their values changed
-- [ ] An editor to draw circuits with the arrows
-- [ ] Parameters of the parts: a form in the editor
-- [ ] Netlists for SPICE from these circuits
+- [x] 16-pixel grid (24x10 cells), rotation, wires, junction dots, labels
+- [x] Short text description, one line per part, from code or a file
+- [x] A screen where parts can be chosen and their values changed
+- [x] An editor to draw circuits with the arrows
+- [x] Parameters of the parts: a form in the editor
+- [x] Netlists for SPICE from these circuits
 
 **Demo:** the hand-drawn circuits of `examples/spice_lab.py`.
 
@@ -254,7 +254,6 @@ with no interface.
 
 ## Later
 
-- Typing formulas in 2D, as in Casio's Math mode
 - `kui` in standalone add-ins, with a third version of the port file
 - `kui` functions for programs running in `wasm.mpy`
 

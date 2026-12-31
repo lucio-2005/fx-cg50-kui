@@ -10,7 +10,7 @@ An interface library for Python on the CASIO fx-CG 50 (Graph 90+E). Apps made wi
 | ![Two matrices, and their result drawn under them](docs/pictures/matrix.png) | ![Circuit where a part is selected to change its value](docs/pictures/circuit.png) |
 | ![Editor with a circuit on a grid](docs/pictures/editor.png) | ![Form with the parameters of a voltage source](docs/pictures/parameters.png) |
 
-**This is an early version.** Some parts haven't been tried on a calculator yet, as noted in [the plan](PLAN.md), and the functions may change.
+**This is an early version.** Its functions may still change.
 
 It works with [PythonExtra+](https://github.com/lucio-2005/PythonExtra-Plus) 1.0.0 or later, but not with the original PythonExtra or CASIO's own Python app.
 
